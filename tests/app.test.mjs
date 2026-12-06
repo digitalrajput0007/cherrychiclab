@@ -7,10 +7,10 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import zlib from 'node:zlib';
+import { CI_FIXTURE_COUNTS, createCiDatabase } from '../scripts/create-ci-database.mjs';
 
 const ROOT = process.cwd();
 const PROD_BUNDLE = path.join(ROOT, 'dist', 'server.mjs');
-const SOURCE_DB = path.join(ROOT, 'data', 'cherrychic.sqlite');
 const TEST_PORT = 3847;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 const ADMIN_TOKEN = 'test-admin-secret-token-12345';
@@ -36,11 +36,10 @@ async function waitForServer(url, timeoutMs = 10000) {
 describe('CherryChic Production Server & Database Audit Suite', () => {
   before(async () => {
     assert.ok(fs.existsSync(PROD_BUNDLE), 'dist/server.mjs must exist (run npm run build first)');
-    assert.ok(fs.existsSync(SOURCE_DB), 'data/cherrychic.sqlite must exist');
 
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cherrychic-test-'));
     tempDbPath = path.join(tempDir, 'cherrychic.sqlite');
-    fs.copyFileSync(SOURCE_DB, tempDbPath);
+    createCiDatabase(tempDbPath);
 
     serverProc = spawn(process.execPath, [PROD_BUNDLE], {
       cwd: ROOT,
@@ -83,13 +82,13 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     const fk = db.prepare('PRAGMA foreign_key_check').all();
     assert.equal(fk.length, 0);
 
-    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM products').get().c), 413);
-    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM dupes').get().c), 200);
-    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM ingredient_rules').get().c), 47);
-    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM shade_matches').get().c), 17);
+    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM products').get().c), CI_FIXTURE_COUNTS.products);
+    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM dupes').get().c), CI_FIXTURE_COUNTS.dupes);
+    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM ingredient_rules').get().c), CI_FIXTURE_COUNTS.ingredient_rules);
+    assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM shade_matches').get().c), CI_FIXTURE_COUNTS.shade_matches);
     assert.equal(
       Number(db.prepare("SELECT COUNT(*) AS c FROM products WHERE amazon_asin IS NOT NULL AND amazon_asin != ''").get().c),
-      34
+      CI_FIXTURE_COUNTS.asins
     );
 
     const badSavings = db
@@ -111,7 +110,7 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     const json = await res.json();
     assert.equal(json.status, 'ok');
     assert.equal(json.db, 'ok');
-    assert.equal(json.dupes, 200);
+    assert.equal(json.dupes, CI_FIXTURE_COUNTS.dupes);
   });
 
   test('Security headers are present and X-Powered-By is removed', async () => {
@@ -233,6 +232,17 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     assert.equal(clashJson.is_safe, false);
     assert.ok(clashJson.clashes.length > 0);
 
+    const fungalRes = await fetch(`${BASE_URL}/api/check-routine`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ingredient_slugs: ['coconut-oil'] }),
+    });
+    assert.equal(fungalRes.status, 200);
+    const fungalJson = await fungalRes.json();
+    assert.equal(fungalJson.is_safe, false);
+    assert.equal(fungalJson.fungal_triggers.length, 1);
+    assert.equal(fungalJson.max_comedogenic, 4);
+
     const safeRes = await fetch(`${BASE_URL}/api/check-routine`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -280,7 +290,7 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     const db = new DatabaseSync(tempDbPath, { readOnly: true });
     const count = Number(db.prepare('SELECT COUNT(*) AS c FROM affiliate_clicks').get().c);
     db.close();
-    assert.equal(count, 50); // 47 initial + 3 logged above
+    assert.equal(count, CI_FIXTURE_COUNTS.affiliate_clicks + 3); // initial fixture clicks + 3 logged above
   });
 
   test('Admin routes (/insights and /api/admin/asin) enforce authentication', async () => {
@@ -336,14 +346,14 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     const db = new DatabaseSync(tempDbPath, { readOnly: true });
     const count = Number(db.prepare('SELECT COUNT(*) AS c FROM product_requests').get().c);
     db.close();
-    assert.equal(count, 21); // 20 initial + 1 added above
+    assert.equal(count, CI_FIXTURE_COUNTS.product_requests + 1); // initial fixture requests + 1 added above
   });
 
   test('compare-and-merge-db normalizes null/empty categories, prevents duplicate merges, and rejects FK errors', () => {
     const awsSnap = path.join(tempDir, 'aws-snap.sqlite');
     const oracleTarget = path.join(tempDir, 'oracle-target.sqlite');
-    fs.copyFileSync(SOURCE_DB, awsSnap);
-    fs.copyFileSync(SOURCE_DB, oracleTarget);
+    createCiDatabase(awsSnap);
+    createCiDatabase(oracleTarget);
 
     // Simulate newer AWS activity including NULL, empty string, and whitespace-padded categories
     const awsDb = new DatabaseSync(awsSnap);
@@ -387,7 +397,7 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
 
     // Verify FK error rejection: inject an orphan dupe row into a broken copy and verify merge aborts
     const brokenAws = path.join(tempDir, 'aws-broken-fk.sqlite');
-    fs.copyFileSync(SOURCE_DB, brokenAws);
+    createCiDatabase(brokenAws);
     const brokenDb = new DatabaseSync(brokenAws);
     brokenDb.exec('PRAGMA foreign_keys = OFF;');
     brokenDb
@@ -470,7 +480,7 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     fs.mkdirSync(stateDir, { recursive: true });
 
     const liveDbPath = path.join(dbDir, 'cherrychic.sqlite');
-    fs.copyFileSync(SOURCE_DB, liveDbPath);
+    createCiDatabase(liveDbPath);
 
     let failHealth = false;
     const healthServer = http.createServer((_req, res) => {

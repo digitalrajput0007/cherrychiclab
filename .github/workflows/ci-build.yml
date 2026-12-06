@@ -27,14 +27,30 @@ jobs:
       - name: Build compiled server bundle
         run: npm run build
 
-      - name: Verify SQLite database integrity
+      - name: Create temporary synthetic CI SQLite database
+        run: node scripts/create-ci-database.mjs --out "${{ runner.temp }}/cherrychic-ci.sqlite"
+
+      - name: Verify CI SQLite database integrity
+        env:
+          DATABASE_PATH: ${{ runner.temp }}/cherrychic-ci.sqlite
         run: npm run db:verify
 
-      - name: Run automated test suite
+      - name: Run automated test suite (against synthetic CI fixtures)
         run: npm test
+
+      - name: Clean up temporary CI SQLite database
+        if: always()
+        run: rm -f "${{ runner.temp }}/cherrychic-ci.sqlite"*
 
       - name: Package slim production tarball
         run: npm run package
+
+      - name: Verify release archive excludes databases, secrets, and CI fixtures
+        run: |
+          if tar -tzf dist/cherrychic-release.tar.gz | grep -E '(\.sqlite|\.db|db\.json|\.env|create-ci-database|^(\./)?data/)'; then
+            echo "ERROR: Forbidden database, secret, or CI fixture found in release archive!" >&2
+            exit 1
+          fi
 
       - name: Upload cherrychic-release artifact
         uses: actions/upload-artifact@v4

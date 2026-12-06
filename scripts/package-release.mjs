@@ -15,6 +15,8 @@ const FORBIDDEN_PATTERNS = [
   /db\.json$/i,
   /\.env/i,
   /backups?\//i,
+  /create-ci-database/i,
+  /\.test\./i,
   /\.ts$/i,
   /^src\//i,
   /^tests\//i,
