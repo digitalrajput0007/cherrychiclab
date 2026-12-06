@@ -17,6 +17,7 @@
         try {
             const res = await fetch('/api/admin/asin', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ product_id: productId, asin: clean })
             });
@@ -133,7 +134,7 @@
                                         <input type="text"
                                                maxlength="10"
                                                value="<%= item.matchedAsin || '' %>"
-                                               x-init="asinDrafts[<%= item.matchedDupeId %>] = '<%= item.matchedAsin || '' %>'"
+                                               x-init="asinDrafts[<%= item.matchedDupeId %>] = <%= JSON.stringify(item.matchedAsin || '') %>"
                                                x-model="asinDrafts[<%= item.matchedDupeId %>]"
                                                placeholder="e.g. B08MVD6T8V"
                                                class="w-32 px-2.5 py-1.5 text-xs font-mono uppercase rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:outline-none focus:border-lab-burgundy">

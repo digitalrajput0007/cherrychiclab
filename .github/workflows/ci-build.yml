@@ -1,0 +1,44 @@
+name: Build Production Release Artifact
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Build compiled server bundle
+        run: npm run build
+
+      - name: Verify SQLite database integrity
+        run: npm run db:verify
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Package slim production tarball
+        run: npm run package
+
+      - name: Upload cherrychic-release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cherrychic-release
+          path: dist/cherrychic-release.tar.gz
+          retention-days: 30

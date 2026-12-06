@@ -1,0 +1,42 @@
+# CherryChic Beauty & Fragrance Lab - systemd Unit File
+# Target: Oracle Cloud Ubuntu 24.04 LTS (1 GB RAM, AMD x86_64)
+# Place at: /etc/systemd/system/cherrychic.service
+
+[Unit]
+Description=CherryChic Beauty & Fragrance Lab (Node.js Express + SQLite)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/cherrychic/current
+EnvironmentFile=/var/www/cherrychic/.env
+ExecStart=/usr/bin/node --max-old-space-size=384 /var/www/cherrychic/current/dist/server.mjs
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# Resource limits tailored for a 1 GB RAM VPS (leaves ~512 MB for OS + Nginx)
+MemoryHigh=384M
+MemoryMax=512M
+LimitNOFILE=65535
+
+# Security hardening (code directory is read-only to app; only DB dir is writable)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cherrychic
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cherrychic
+
+[Install]
+WantedBy=multi-user.target

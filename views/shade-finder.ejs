@@ -112,7 +112,7 @@
         <!-- Shade Match Cards Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <% shadeMatches.forEach(function(match) { %>
-                <div x-show="filterMatch(<%= JSON.stringify(match) %>)" class="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm hover:shadow-xl hover:border-rose-300 transition-all duration-300 flex flex-col justify-between group">
+                <div x-show="filterMatch(<%= JSON.stringify({ src_name: match.src_name, skin_depth: match.skin_depth, src_undertone: match.src_undertone }) %>)" class="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm hover:shadow-xl hover:border-rose-300 transition-all duration-300 flex flex-col justify-between group">
                     <div>
                         <!-- Header Tags -->
                         <div class="flex items-center justify-between pb-4 border-b border-slate-100">

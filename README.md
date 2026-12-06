@@ -1,48 +1,59 @@
-# CherryChic Beauty & Fragrance Lab (cherrychic.in)
+# CherryChic Beauty & Fragrance Lab (`cherrychic.in`)
 
-> High-performance, low-memory PHP 8 and SQLite web application engineered for Indian programmatic SEO and consumer beauty tools.
+Independent Indian skincare dupe directory, Middle Eastern & Indian perfume clone finder, active clash & fungal acne checker, cross-brand foundation shade matcher, and editorial beauty buying guides.
 
-## 🌸 Core Lab Features
+## Architecture
 
-1. **💄 Skincare & Makeup Dupe Directory:** 200+ viral luxury vs Indian budget beauty pairs with CSS Hex color swatch pills, INCI comparisons, and verified INR savings.
-2. **✨ Indian Perfume Clone Finder:** 70+ beast-mode Middle Eastern & Indian perfume clones mapped to luxury/niche benchmarks with top/heart/base olfactory pyramids and tropical longevity ratings.
-3. **🧪 Skincare Active Clash & Fungal Acne Checker:** Interactive Alpine.js routine analyzer detecting chemical conflicts (Retinol + AHAs/BHAs, Vitamin C + BPO) and Malassezia yeast triggers (comedogenic 0-5).
-4. **🎨 Cross-Brand Foundation Shade Matcher:** Color-matched foundation matrix for Indian skin depths (Fair to Dusky) mapping MAC NC25–NC45 to Maybelline, Kay Beauty, Nykaa, PAC, and Mamaearth.
-5. **🗺️ Programmatic SEO Engine:** Server-rendered landing pages (`/dupe/{slug}` & `/perfume-clone/{slug}`) with dynamic `JSON-LD` FAQPage schema and automated `sitemap.xml` with 200 URLs.
+- **Runtime:** Node.js 22.5+ / 24 LTS (`node:sqlite` built-in SQLite driver, zero native build dependencies)
+- **Web Server & Templates:** Express 4 + EJS server-side rendering + Alpine.js + Tailwind CSS
+- **Database:** SQLite 3 in WAL mode (`data/cherrychic.sqlite` locally; `/var/lib/cherrychic/cherrychic.sqlite` in production via `DATABASE_PATH`)
+- **Production Bundle:** `esbuild` compiles `server.ts` into a single `dist/server.mjs` entrypoint outside the VPS
+- **Reverse Proxy:** Nginx + systemd (tuned for a 1 GB RAM Ubuntu 24.04 LTS VPS)
 
----
-
-## ⚡ Technical Architecture
-
-- **Stack:** Pure PHP 8.x + SQLite 3 (WAL mode) + Tailwind CSS (CDN) + Alpine.js.
-- **Resource Footprint:** Zero heavy frameworks (no Laravel/Symfony), < 64MB memory per worker, designed for a 1GB RAM Ubuntu VPS.
-- **Affiliate Engine:** Multi-store routing via `/buy.php` supporting Amazon India Associates (`cherrychic01-21`) and Cuelinks LinkKit (`nykaa`, `myntra`, `tira`, `purplle`) with asynchronous click tracking.
-
----
-
-## 🚀 Local Development
+## Local Development
 
 ```bash
-# Clone the repository
-git clone https://github.com/digitalrajput0007/cherrychiclab.git
-cd cherrychiclab
+# Install dependencies
+npm install
 
-# Run migrations & verify SQLite WAL mode
-php scripts/migrate.php
+# Run typechecking
+npm run typecheck
 
-# Start built-in PHP development server
-php -S localhost:8000 -t public
+# Verify SQLite database integrity
+npm run db:verify
+
+# Start development server with watch reload
+npm run dev
 ```
 
-Visit: `http://localhost:8000`
+Visit: `http://127.0.0.1:3000` (set `HOST=0.0.0.0` in `.env` if accessing from another device on LAN).
 
----
+## External Production Build & Packaging
 
-## 📦 Deployment (1GB Ubuntu VPS)
+Build and test **outside** the 1 GB VPS (locally or via `.github/workflows/ci-build.yml`):
 
-Configuration files located in `/deploy`:
-- `deploy/nginx.conf`: Nginx vhost with rate limiting, microcaching, and Gzip.
-- `deploy/php-fpm-pool.conf`: Optimized PHP-FPM dynamic pool (`pm.max_children = 10`).
-- `deploy/deploy.sh`: Zero-downtime deployment script with automated SQLite backup.
-- `deploy/backup-sqlite.sh`: Automated online hot backup script.
+```bash
+# Typecheck, compile dist/server.mjs, run automated tests, and package dist/cherrychic-release.tar.gz
+npm run typecheck
+npm run build
+npm test
+npm run package
+```
 
+To run the compiled server locally:
+```bash
+npm start
+```
+
+## Oracle Cloud 1 GB VPS Deployment
+
+All production deployment scripts, Nginx staging/production configs, and the step-by-step guide for your existing `/var/www/cherrychic` clone live in [`deploy/DEPLOYMENT.md`](deploy/DEPLOYMENT.md):
+
+- [`deploy/cherrychic.service`](deploy/cherrychic.service) — systemd unit with 512M memory cap & hardening (`ReadWritePaths=/var/lib/cherrychic`)
+- [`deploy/nginx-staging.conf`](deploy/nginx-staging.conf) — IP-based staging Nginx config (`noindex`, no DNS change required)
+- [`deploy/nginx.conf`](deploy/nginx.conf) — Production HTTPS Nginx reverse proxy, static caching & rate limiting
+- [`deploy/deploy.sh`](deploy/deploy.sh) — Zero-build artifact deploy & `--rollback` script (preserves `.env` and live DB)
+- [`deploy/backup-sqlite.sh`](deploy/backup-sqlite.sh) — Daily cron online WAL backup with integrity verification
+- [`deploy/verify-staging.sh`](deploy/verify-staging.sh) — Automated staging/production verification script
+- [`scripts/compare-and-merge-db.mjs`](scripts/compare-and-merge-db.mjs) — Read-only AWS DB comparison and safe merge utility
+- [`deploy/env.production.example`](deploy/env.production.example) — Production `.env` template

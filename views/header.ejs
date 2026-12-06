@@ -15,15 +15,20 @@ const _noIndex = typeof noIndex !== 'undefined' && Boolean(noIndex);
     <meta name="description" content="<%= _pageDescription %>">
     <% if (_noIndex) { %>
     <meta name="robots" content="noindex, nofollow">
-    <% } %>
+    <% } else { %>
     <link rel="canonical" href="<%= siteUrl %><%= _currentRoute %>">
+    <% } %>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico" sizes="any">
 
     <!-- OpenGraph / Social Sharing -->
     <meta property="og:type" content="<%= _ogType %>">
+    <meta property="og:locale" content="en_IN">
     <meta property="og:title" content="<%= _pageTitle %>">
     <meta property="og:description" content="<%= _pageDescription %>">
+    <% if (!_noIndex) { %>
     <meta property="og:url" content="<%= siteUrl %><%= _currentRoute %>">
+    <% } %>
     <meta property="og:site_name" content="CherryChic Beauty & Fragrance Lab">
     <meta property="og:image" content="<%= _ogImage %>">
     <meta property="og:image:alt" content="<%= _pageTitle %>">

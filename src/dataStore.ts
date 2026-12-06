@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { DatabaseSync } from 'node:sqlite';
 
 export interface Product {
   id: number;
@@ -15,17 +16,6 @@ export interface Product {
   inci_tags: string | null;
   is_luxury: number;
   amazon_asin?: string | null;
-}
-
-export interface DupeRecord {
-  id: number;
-  slug: string;
-  original_product_id: number;
-  dupe_product_id: number;
-  match_score: number;
-  savings_inr: number;
-  comparison_summary: string;
-  texture_or_longevity_notes: string;
 }
 
 export interface EnrichedDupe {
@@ -68,15 +58,6 @@ export interface IngredientRule {
   benefit_summary: string | null;
 }
 
-export interface ShadeMatchRecord {
-  id: number;
-  source_product_id: number;
-  target_product_id: number;
-  shade_family: string;
-  skin_depth: string;
-  match_notes: string;
-}
-
 export interface EnrichedShadeMatch {
   id: number;
   shade_family: string;
@@ -112,21 +93,33 @@ export interface AffiliateClick {
   clicked_at: string;
 }
 
-interface RawDatabase {
-  products: Product[];
-  dupes: DupeRecord[];
-  ingredient_rules: IngredientRule[];
-  shade_matches: ShadeMatchRecord[];
-  product_requests: ProductRequest[];
-  affiliate_clicks: AffiliateClick[];
+export interface TopClickedItem {
+  query: string;
+  clicks: number;
+  stores: Record<string, number>;
+  matchedDupeSlug: string | null;
+  matchedDupeId: number | null;
+  matchedDupeName: string | null;
+  matchedDupeBrand: string | null;
+  matchedAsin: string | null;
+  matchedCat: string | null;
 }
 
-const dbPath = path.resolve(process.cwd(), 'data/db.json');
-const rawDb: RawDatabase = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));
+export interface ClickInsightsSummary {
+  totalClicks: number;
+  storeBreakdown: { store: string; count: number; pct: number }[];
+  directAsinDupesCount: number;
+  totalDupesCount: number;
+  asinCoveragePct: number;
+  topClicked: TopClickedItem[];
+  verifiedAsinDupes: EnrichedDupe[];
+  priorityMissingAsinDupes: EnrichedDupe[];
+  recentRequests: ProductRequest[];
+}
 
-const productById = new Map<number, Product>();
-for (const p of rawDb.products) {
-  productById.set(p.id, p);
+export function resolveDatabasePath(): string {
+  const configured = (process.env.DATABASE_PATH || process.env.CHERRYCHIC_DB_PATH || '').trim();
+  return configured ? path.resolve(configured) : path.resolve(process.cwd(), 'data/cherrychic.sqlite');
 }
 
 /**
@@ -175,118 +168,160 @@ export function categorizeDupe(item: Pick<EnrichedDupe, 'orig_name' | 'orig_cat'
   return 'serum-active';
 }
 
-const enrichedDupes: EnrichedDupe[] = rawDb.dupes
-  .map((d): EnrichedDupe | null => {
-    const orig = productById.get(d.original_product_id);
-    const dupe = productById.get(d.dupe_product_id);
-    if (!orig || !dupe) return null;
-    const computedSavings = Math.max(0, Number(orig.mrp_inr) - Number(dupe.mrp_inr));
+const dbPath = resolveDatabasePath();
+if (!fs.existsSync(dbPath)) {
+  throw new Error(`SQLite database file not found at ${dbPath}. Set DATABASE_PATH or run database migration first.`);
+}
+
+const db = new DatabaseSync(dbPath);
+db.exec('PRAGMA busy_timeout = 10000;');
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA synchronous = NORMAL;');
+db.exec('PRAGMA foreign_keys = ON;');
+db.exec('PRAGMA temp_store = MEMORY;');
+db.exec('PRAGMA wal_autocheckpoint = 1000;');
+
+// Ensure amazon_asin column exists for backward compatibility with older SQLite schemas
+const productColumns = db.prepare('PRAGMA table_info(products)').all() as Array<{ name: string }>;
+if (!productColumns.some((c) => c.name === 'amazon_asin')) {
+  db.exec('ALTER TABLE products ADD COLUMN amazon_asin TEXT;');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_products_asin ON products(amazon_asin);');
+}
+
+function loadEnrichedDupes(): EnrichedDupe[] {
+  const rows = db
+    .prepare(`
+      SELECT
+        d.id, d.slug, d.match_score, d.savings_inr, d.comparison_summary, d.texture_or_longevity_notes,
+        orig.id AS orig_id, orig.name AS orig_name, orig.brand AS orig_brand, orig.mrp_inr AS orig_mrp,
+        orig.size_label AS orig_size, orig.swatch_hex AS orig_swatch, orig.category AS orig_cat,
+        orig.key_actives_or_notes AS orig_actives, orig.amazon_asin AS orig_asin,
+        dupe.id AS dupe_id, dupe.name AS dupe_name, dupe.brand AS dupe_brand, dupe.mrp_inr AS dupe_mrp,
+        dupe.size_label AS dupe_size, dupe.swatch_hex AS dupe_swatch, dupe.category AS dupe_cat,
+        dupe.key_actives_or_notes AS dupe_actives, dupe.amazon_asin AS dupe_asin
+      FROM dupes d
+      JOIN products orig ON d.original_product_id = orig.id
+      JOIN products dupe ON d.dupe_product_id = dupe.id
+      ORDER BY d.id ASC
+    `)
+    .all() as unknown as EnrichedDupe[];
+
+  return rows.map((raw) => {
+    const computedSavings = Math.max(0, Number(raw.orig_mrp) - Number(raw.dupe_mrp));
     const row: EnrichedDupe = {
-      id: d.id,
-      slug: d.slug,
-      match_score: d.match_score,
+      id: Number(raw.id),
+      slug: String(raw.slug),
+      match_score: Number(raw.match_score),
       savings_inr: computedSavings,
-      comparison_summary: d.comparison_summary,
-      texture_or_longevity_notes: d.texture_or_longevity_notes,
-      orig_id: orig.id,
-      orig_name: orig.name,
-      orig_brand: orig.brand,
-      orig_mrp: orig.mrp_inr,
-      orig_size: orig.size_label,
-      orig_swatch: orig.swatch_hex,
-      orig_cat: orig.category,
-      orig_actives: orig.key_actives_or_notes,
-      orig_asin: orig.amazon_asin ?? null,
-      dupe_id: dupe.id,
-      dupe_name: dupe.name,
-      dupe_brand: dupe.brand,
-      dupe_mrp: dupe.mrp_inr,
-      dupe_size: dupe.size_label,
-      dupe_swatch: dupe.swatch_hex,
-      dupe_cat: dupe.category,
-      dupe_actives: dupe.key_actives_or_notes,
-      dupe_asin: dupe.amazon_asin ?? null,
+      comparison_summary: String(raw.comparison_summary ?? ''),
+      texture_or_longevity_notes: String(raw.texture_or_longevity_notes ?? ''),
+      orig_id: Number(raw.orig_id),
+      orig_name: String(raw.orig_name),
+      orig_brand: String(raw.orig_brand),
+      orig_mrp: Number(raw.orig_mrp),
+      orig_size: raw.orig_size ?? null,
+      orig_swatch: raw.orig_swatch ?? null,
+      orig_cat: String(raw.orig_cat),
+      orig_actives: raw.orig_actives ?? null,
+      orig_asin: raw.orig_asin ?? null,
+      dupe_id: Number(raw.dupe_id),
+      dupe_name: String(raw.dupe_name),
+      dupe_brand: String(raw.dupe_brand),
+      dupe_mrp: Number(raw.dupe_mrp),
+      dupe_size: raw.dupe_size ?? null,
+      dupe_swatch: raw.dupe_swatch ?? null,
+      dupe_cat: String(raw.dupe_cat),
+      dupe_actives: raw.dupe_actives ?? null,
+      dupe_asin: raw.dupe_asin ?? null,
     };
     row.sub_category = categorizeDupe(row);
     return row;
-  })
-  .filter((d): d is EnrichedDupe => d !== null);
+  });
+}
 
-const enrichedShadeMatches: EnrichedShadeMatch[] = rawDb.shade_matches
-  .map((sm): EnrichedShadeMatch | null => {
-    const src = productById.get(sm.source_product_id);
-    const tgt = productById.get(sm.target_product_id);
-    if (!src || !tgt) return null;
-    return {
-      id: sm.id,
-      shade_family: sm.shade_family,
-      skin_depth: sm.skin_depth,
-      match_notes: sm.match_notes,
-      src_id: src.id,
-      src_name: src.name,
-      src_brand: src.brand,
-      src_mrp: src.mrp_inr,
-      src_swatch: src.swatch_hex,
-      src_undertone: src.undertone,
-      src_size: src.size_label,
-      tgt_id: tgt.id,
-      tgt_name: tgt.name,
-      tgt_brand: tgt.brand,
-      tgt_mrp: tgt.mrp_inr,
-      tgt_swatch: tgt.swatch_hex,
-      tgt_undertone: tgt.undertone,
-      tgt_size: tgt.size_label,
-    };
-  })
-  .filter((s): s is EnrichedShadeMatch => s !== null)
-  .sort((a, b) => a.skin_depth.localeCompare(b.skin_depth));
+function loadShadeMatches(): EnrichedShadeMatch[] {
+  const rows = db
+    .prepare(`
+      SELECT
+        sm.id, sm.shade_family, sm.skin_depth, sm.match_notes,
+        src.id AS src_id, src.name AS src_name, src.brand AS src_brand, src.mrp_inr AS src_mrp,
+        src.swatch_hex AS src_swatch, src.undertone AS src_undertone, src.size_label AS src_size,
+        tgt.id AS tgt_id, tgt.name AS tgt_name, tgt.brand AS tgt_brand, tgt.mrp_inr AS tgt_mrp,
+        tgt.swatch_hex AS tgt_swatch, tgt.undertone AS tgt_undertone, tgt.size_label AS tgt_size
+      FROM shade_matches sm
+      JOIN products src ON sm.source_product_id = src.id
+      JOIN products tgt ON sm.target_product_id = tgt.id
+      ORDER BY sm.skin_depth ASC, sm.id ASC
+    `)
+    .all() as unknown as EnrichedShadeMatch[];
 
-const sortedIngredientRules: IngredientRule[] = [...rawDb.ingredient_rules].sort((a, b) =>
-  a.name.localeCompare(b.name)
+  return rows.map((r) => ({
+    id: Number(r.id),
+    shade_family: String(r.shade_family ?? ''),
+    skin_depth: String(r.skin_depth ?? ''),
+    match_notes: String(r.match_notes ?? ''),
+    src_id: Number(r.src_id),
+    src_name: String(r.src_name),
+    src_brand: String(r.src_brand),
+    src_mrp: Number(r.src_mrp),
+    src_swatch: r.src_swatch ?? null,
+    src_undertone: r.src_undertone ?? null,
+    src_size: r.src_size ?? null,
+    tgt_id: Number(r.tgt_id),
+    tgt_name: String(r.tgt_name),
+    tgt_brand: String(r.tgt_brand),
+    tgt_mrp: Number(r.tgt_mrp),
+    tgt_swatch: r.tgt_swatch ?? null,
+    tgt_undertone: r.tgt_undertone ?? null,
+    tgt_size: r.tgt_size ?? null,
+  }));
+}
+
+function loadIngredientRules(): IngredientRule[] {
+  const rows = db
+    .prepare('SELECT * FROM ingredient_rules ORDER BY name ASC')
+    .all() as unknown as IngredientRule[];
+
+  return rows.map((r) => ({
+    id: Number(r.id),
+    slug: String(r.slug),
+    name: String(r.name),
+    category: String(r.category ?? ''),
+    comedogenic_score: Number(r.comedogenic_score ?? 0),
+    is_fungal_acne_trigger: Number(r.is_fungal_acne_trigger ?? 0),
+    clashes_with_slugs: r.clashes_with_slugs ?? null,
+    clash_explanation: r.clash_explanation ?? null,
+    benefit_summary: r.benefit_summary ?? null,
+  }));
+}
+
+let enrichedDupes: EnrichedDupe[] = loadEnrichedDupes();
+const sortedIngredientRules: IngredientRule[] = loadIngredientRules();
+const enrichedShadeMatches: EnrichedShadeMatch[] = loadShadeMatches();
+
+const insertProductRequestStmt = db.prepare(
+  'INSERT INTO product_requests (product_name, category, created_at) VALUES (?, ?, ?)'
 );
-
-const productRequests: ProductRequest[] = [...rawDb.product_requests];
-const affiliateClicks: AffiliateClick[] = [...rawDb.affiliate_clicks];
+const insertAffiliateClickStmt = db.prepare(
+  'INSERT INTO affiliate_clicks (store, query, clicked_at) VALUES (?, ?, ?)'
+);
+const selectProductByIdStmt = db.prepare('SELECT * FROM products WHERE id = ? LIMIT 1');
+const updateProductAsinStmt = db.prepare('UPDATE products SET amazon_asin = ? WHERE id = ?');
+const selectTotalClicksStmt = db.prepare('SELECT COUNT(*) AS cnt FROM affiliate_clicks');
+const selectStoreBreakdownStmt = db.prepare(
+  'SELECT LOWER(store) AS store, COUNT(*) AS cnt FROM affiliate_clicks GROUP BY LOWER(store) ORDER BY cnt DESC'
+);
+const selectAllClicksForTopStmt = db.prepare('SELECT LOWER(store) AS store, query FROM affiliate_clicks');
+const selectRecentRequestsStmt = db.prepare(
+  'SELECT id, product_name, category, created_at FROM product_requests ORDER BY id DESC LIMIT 12'
+);
+const pingStmt = db.prepare('SELECT 1 AS ok');
 
 function matchesQuery(d: EnrichedDupe, q: string): boolean {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
   const corpus = `${d.orig_brand} ${d.orig_name} ${d.dupe_brand} ${d.dupe_name} ${d.comparison_summary} ${d.orig_actives ?? ''} ${d.dupe_actives ?? ''}`.toLowerCase();
   return corpus.includes(needle);
-}
-
-function persistDbSafely(): void {
-  try {
-    rawDb.product_requests = productRequests;
-    rawDb.affiliate_clicks = affiliateClicks;
-    fs.writeFileSync(dbPath, JSON.stringify(rawDb, null, 2), 'utf-8');
-  } catch {
-    // Ignore disk write issues in read-only environments
-  }
-}
-
-export interface TopClickedItem {
-  query: string;
-  clicks: number;
-  stores: Record<string, number>;
-  matchedDupeSlug: string | null;
-  matchedDupeId: number | null;
-  matchedDupeName: string | null;
-  matchedDupeBrand: string | null;
-  matchedAsin: string | null;
-  matchedCat: string | null;
-}
-
-export interface ClickInsightsSummary {
-  totalClicks: number;
-  storeBreakdown: { store: string; count: number; pct: number }[];
-  directAsinDupesCount: number;
-  totalDupesCount: number;
-  asinCoveragePct: number;
-  topClicked: TopClickedItem[];
-  verifiedAsinDupes: EnrichedDupe[];
-  priorityMissingAsinDupes: EnrichedDupe[];
-  recentRequests: ProductRequest[];
 }
 
 function findMatchingDupeForQuery(query: string): EnrichedDupe | undefined {
@@ -319,6 +354,24 @@ function findMatchingDupeForQuery(query: string): EnrichedDupe | undefined {
 }
 
 export const dataStore = {
+  getDatabasePath(): string {
+    return dbPath;
+  },
+
+  ping(): boolean {
+    const row = pingStmt.get() as { ok?: number } | undefined;
+    return row?.ok === 1;
+  },
+
+  close(): void {
+    try {
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch {
+      // ignore checkpoint errors during shutdown
+    }
+    db.close();
+  },
+
   getAllDupes(): EnrichedDupe[] {
     return enrichedDupes;
   },
@@ -391,29 +444,29 @@ export const dataStore = {
   },
 
   addProductRequest(productName: string, category: string): ProductRequest {
-    const nextId = productRequests.length > 0 ? productRequests[productRequests.length - 1].id + 1 : 1;
-    const entry: ProductRequest = {
-      id: nextId,
-      product_name: productName.slice(0, 255),
-      category: category.slice(0, 50),
-      created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    const cleanName = productName.slice(0, 255);
+    const cleanCategory = category.slice(0, 50);
+    const createdAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const info = insertProductRequestStmt.run(cleanName, cleanCategory, createdAt);
+    return {
+      id: Number(info.lastInsertRowid),
+      product_name: cleanName,
+      category: cleanCategory,
+      created_at: createdAt,
     };
-    productRequests.push(entry);
-    persistDbSafely();
-    return entry;
   },
 
   logAffiliateClick(store: string, query: string): AffiliateClick {
-    const nextId = affiliateClicks.length > 0 ? affiliateClicks[affiliateClicks.length - 1].id + 1 : 1;
-    const entry: AffiliateClick = {
-      id: nextId,
-      store,
-      query: query.slice(0, 255),
-      clicked_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    const cleanStore = store.slice(0, 50);
+    const cleanQuery = query.slice(0, 255);
+    const clickedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const info = insertAffiliateClickStmt.run(cleanStore, cleanQuery, clickedAt);
+    return {
+      id: Number(info.lastInsertRowid),
+      store: cleanStore,
+      query: cleanQuery,
+      clicked_at: clickedAt,
     };
-    affiliateClicks.push(entry);
-    persistDbSafely();
-    return entry;
   },
 
   updateProductAsin(productId: number, asin: string): { ok: boolean; product?: Product } {
@@ -421,42 +474,52 @@ export const dataStore = {
     if (clean !== '' && !/^[A-Z0-9]{10}$/.test(clean)) {
       return { ok: false };
     }
-    const prod = productById.get(productId);
-    if (!prod) return { ok: false };
-    prod.amazon_asin = clean || null;
+
+    const existing = selectProductByIdStmt.get(productId) as unknown as Product | undefined;
+    if (!existing) return { ok: false };
+
+    const nextAsin = clean || null;
+    updateProductAsinStmt.run(nextAsin, productId);
 
     for (const d of enrichedDupes) {
-      if (d.dupe_id === productId) d.dupe_asin = prod.amazon_asin ?? null;
-      if (d.orig_id === productId) d.orig_asin = prod.amazon_asin ?? null;
+      if (d.dupe_id === productId) d.dupe_asin = nextAsin;
+      if (d.orig_id === productId) d.orig_asin = nextAsin;
     }
-    persistDbSafely();
-    return { ok: true, product: prod };
+
+    return {
+      ok: true,
+      product: {
+        ...existing,
+        amazon_asin: nextAsin,
+      },
+    };
   },
 
   getClickInsights(): ClickInsightsSummary {
-    const totalClicks = affiliateClicks.length;
-    const storeMap = new Map<string, number>();
+    const totalRow = selectTotalClicksStmt.get() as { cnt: number };
+    const totalClicks = Number(totalRow?.cnt ?? 0);
+
+    const storeRows = selectStoreBreakdownStmt.all() as Array<{ store: string; cnt: number }>;
+    const storeBreakdown = storeRows.map((r) => {
+      const count = Number(r.cnt);
+      return {
+        store: String(r.store || 'amazon'),
+        count,
+        pct: totalClicks > 0 ? Math.round((count / totalClicks) * 100) : 0,
+      };
+    });
+
+    const clickRows = selectAllClicksForTopStmt.all() as Array<{ store: string; query: string }>;
     const queryMap = new Map<string, { clicks: number; stores: Record<string, number> }>();
-
-    for (const c of affiliateClicks) {
-      const st = (c.store || 'amazon').toLowerCase();
-      storeMap.set(st, (storeMap.get(st) || 0) + 1);
-
-      const q = (c.query || '').trim();
+    for (const c of clickRows) {
+      const st = String(c.store || 'amazon').toLowerCase();
+      const q = String(c.query || '').trim();
       if (!q) continue;
       const existing = queryMap.get(q) || { clicks: 0, stores: {} };
       existing.clicks += 1;
       existing.stores[st] = (existing.stores[st] || 0) + 1;
       queryMap.set(q, existing);
     }
-
-    const storeBreakdown = [...storeMap.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([store, count]) => ({
-        store,
-        count,
-        pct: totalClicks > 0 ? Math.round((count / totalClicks) * 100) : 0,
-      }));
 
     const topClicked: TopClickedItem[] = [...queryMap.entries()]
       .sort((a, b) => b[1].clicks - a[1].clicks)
@@ -492,6 +555,14 @@ export const dataStore = {
       .sort((a, b) => b.match_score - a.match_score || b.savings_inr - a.savings_inr)
       .slice(0, 20);
 
+    const recentRows = selectRecentRequestsStmt.all() as unknown as ProductRequest[];
+    const recentRequests = recentRows.map((r) => ({
+      id: Number(r.id),
+      product_name: String(r.product_name),
+      category: String(r.category ?? 'skincare'),
+      created_at: String(r.created_at),
+    }));
+
     return {
       totalClicks,
       storeBreakdown,
@@ -501,8 +572,7 @@ export const dataStore = {
       topClicked,
       verifiedAsinDupes,
       priorityMissingAsinDupes,
-      recentRequests: [...productRequests].reverse().slice(0, 12),
+      recentRequests,
     };
   },
 };
-
