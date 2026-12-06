@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { DatabaseSync } from 'node:sqlite';
+import { isSuspiciousPayload, isValidRetailerStore, MAX_AFFILIATE_QUERY_LENGTH } from './security.ts';
 
 export interface Product {
   id: number;
@@ -97,6 +98,7 @@ export interface TopClickedItem {
   query: string;
   clicks: number;
   stores: Record<string, number>;
+  lastClickedAt: string;
   matchedDupeSlug: string | null;
   matchedDupeId: number | null;
   matchedDupeName: string | null;
@@ -107,14 +109,19 @@ export interface TopClickedItem {
 
 export interface ClickInsightsSummary {
   totalClicks: number;
+  rawTotalClicks: number;
+  filteredSuspiciousClicksCount: number;
   storeBreakdown: { store: string; count: number; pct: number }[];
   directAsinDupesCount: number;
   totalDupesCount: number;
   asinCoveragePct: number;
   topClicked: TopClickedItem[];
+  recentClicks: AffiliateClick[];
   verifiedAsinDupes: EnrichedDupe[];
   priorityMissingAsinDupes: EnrichedDupe[];
   recentRequests: ProductRequest[];
+  totalRequestsCount: number;
+  filteredSuspiciousRequestsCount: number;
 }
 
 export function resolveDatabasePath(): string {
@@ -307,13 +314,11 @@ const insertAffiliateClickStmt = db.prepare(
 );
 const selectProductByIdStmt = db.prepare('SELECT * FROM products WHERE id = ? LIMIT 1');
 const updateProductAsinStmt = db.prepare('UPDATE products SET amazon_asin = ? WHERE id = ?');
-const selectTotalClicksStmt = db.prepare('SELECT COUNT(*) AS cnt FROM affiliate_clicks');
-const selectStoreBreakdownStmt = db.prepare(
-  'SELECT LOWER(store) AS store, COUNT(*) AS cnt FROM affiliate_clicks GROUP BY LOWER(store) ORDER BY cnt DESC'
+const selectAllClicksStmt = db.prepare(
+  'SELECT id, LOWER(COALESCE(store, \'\')) AS store, COALESCE(query, \'\') AS query, COALESCE(clicked_at, \'\') AS clicked_at FROM affiliate_clicks ORDER BY id DESC'
 );
-const selectAllClicksForTopStmt = db.prepare('SELECT LOWER(store) AS store, query FROM affiliate_clicks');
-const selectRecentRequestsStmt = db.prepare(
-  'SELECT id, product_name, category, created_at FROM product_requests ORDER BY id DESC LIMIT 12'
+const selectAllRequestsStmt = db.prepare(
+  'SELECT id, COALESCE(product_name, \'\') AS product_name, COALESCE(category, \'skincare\') AS category, COALESCE(created_at, \'\') AS created_at FROM product_requests ORDER BY id DESC'
 );
 const pingStmt = db.prepare('SELECT 1 AS ok');
 
@@ -496,30 +501,64 @@ export const dataStore = {
   },
 
   getClickInsights(): ClickInsightsSummary {
-    const totalRow = selectTotalClicksStmt.get() as { cnt: number };
-    const totalClicks = Number(totalRow?.cnt ?? 0);
+    const rawClicks = selectAllClicksStmt.all() as Array<{
+      id: number;
+      store: string;
+      query: string;
+      clicked_at: string;
+    }>;
 
-    const storeRows = selectStoreBreakdownStmt.all() as Array<{ store: string; cnt: number }>;
-    const storeBreakdown = storeRows.map((r) => {
-      const count = Number(r.cnt);
-      return {
-        store: String(r.store || 'amazon'),
-        count,
-        pct: totalClicks > 0 ? Math.round((count / totalClicks) * 100) : 0,
-      };
-    });
+    const rawTotalClicks = rawClicks.length;
+    let filteredSuspiciousClicksCount = 0;
+    const storeMap = new Map<string, number>();
+    const queryMap = new Map<string, { clicks: number; stores: Record<string, number>; lastClickedAt: string }>();
+    const recentClicks: AffiliateClick[] = [];
 
-    const clickRows = selectAllClicksForTopStmt.all() as Array<{ store: string; query: string }>;
-    const queryMap = new Map<string, { clicks: number; stores: Record<string, number> }>();
-    for (const c of clickRows) {
-      const st = String(c.store || 'amazon').toLowerCase();
-      const q = String(c.query || '').trim();
-      if (!q) continue;
-      const existing = queryMap.get(q) || { clicks: 0, stores: {} };
+    for (const row of rawClicks) {
+      const st = String(row.store || '').trim().toLowerCase();
+      const q = String(row.query || '').trim();
+      const clickedAt = String(row.clicked_at || '').trim() || 'Unknown date';
+
+      const isMalformedOrSuspicious =
+        !isValidRetailerStore(st) ||
+        !q ||
+        q.length > MAX_AFFILIATE_QUERY_LENGTH ||
+        isSuspiciousPayload(q);
+
+      if (isMalformedOrSuspicious) {
+        filteredSuspiciousClicksCount += 1;
+        continue;
+      }
+
+      storeMap.set(st, (storeMap.get(st) || 0) + 1);
+
+      const existing = queryMap.get(q) || { clicks: 0, stores: {}, lastClickedAt: clickedAt };
       existing.clicks += 1;
       existing.stores[st] = (existing.stores[st] || 0) + 1;
+      if (clickedAt > existing.lastClickedAt && existing.lastClickedAt !== 'Unknown date') {
+        existing.lastClickedAt = clickedAt;
+      }
       queryMap.set(q, existing);
+
+      if (recentClicks.length < 25) {
+        recentClicks.push({
+          id: Number(row.id),
+          store: st,
+          query: q,
+          clicked_at: clickedAt,
+        });
+      }
     }
+
+    const totalClicks = rawTotalClicks - filteredSuspiciousClicksCount;
+
+    const storeBreakdown = [...storeMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([store, count]) => ({
+        store,
+        count,
+        pct: totalClicks > 0 ? Math.round((count / totalClicks) * 100) : 0,
+      }));
 
     const topClicked: TopClickedItem[] = [...queryMap.entries()]
       .sort((a, b) => b[1].clicks - a[1].clicks)
@@ -530,6 +569,7 @@ export const dataStore = {
           query,
           clicks: info.clicks,
           stores: info.stores,
+          lastClickedAt: info.lastClickedAt,
           matchedDupeSlug: match?.slug ?? null,
           matchedDupeId: match?.dupe_id ?? null,
           matchedDupeName: match?.dupe_name ?? null,
@@ -555,24 +595,46 @@ export const dataStore = {
       .sort((a, b) => b.match_score - a.match_score || b.savings_inr - a.savings_inr)
       .slice(0, 20);
 
-    const recentRows = selectRecentRequestsStmt.all() as unknown as ProductRequest[];
-    const recentRequests = recentRows.map((r) => ({
-      id: Number(r.id),
-      product_name: String(r.product_name),
-      category: String(r.category ?? 'skincare'),
-      created_at: String(r.created_at),
-    }));
+    const rawRequests = selectAllRequestsStmt.all() as Array<{
+      id: number;
+      product_name: string;
+      category: string;
+      created_at: string;
+    }>;
+
+    let filteredSuspiciousRequestsCount = 0;
+    const cleanRequests: ProductRequest[] = [];
+    for (const r of rawRequests) {
+      const prodName = String(r.product_name || '').trim();
+      const cat = String(r.category || 'skincare').trim().toLowerCase() || 'skincare';
+      const createdAt = String(r.created_at || '').trim() || 'Unknown date';
+      if (!prodName || prodName.length > 200 || isSuspiciousPayload(prodName)) {
+        filteredSuspiciousRequestsCount += 1;
+        continue;
+      }
+      cleanRequests.push({
+        id: Number(r.id),
+        product_name: prodName,
+        category: cat,
+        created_at: createdAt,
+      });
+    }
 
     return {
       totalClicks,
+      rawTotalClicks,
+      filteredSuspiciousClicksCount,
       storeBreakdown,
       directAsinDupesCount: verifiedAsinDupes.length,
       totalDupesCount: enrichedDupes.length,
       asinCoveragePct: enrichedDupes.length > 0 ? Math.round((verifiedAsinDupes.length / enrichedDupes.length) * 100) : 0,
       topClicked,
+      recentClicks,
       verifiedAsinDupes,
       priorityMissingAsinDupes,
-      recentRequests,
+      recentRequests: cleanRequests.slice(0, 12),
+      totalRequestsCount: cleanRequests.length,
+      filteredSuspiciousRequestsCount,
     };
   },
 };

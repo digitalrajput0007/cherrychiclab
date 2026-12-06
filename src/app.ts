@@ -20,9 +20,9 @@ import {
   safeJsonLd,
   ucfirst,
 } from './helpers.ts';
+import { isSafeRedirectUrl, isSuspiciousPayload, validateAffiliateRequest } from './security.ts';
 
 const ALLOWED_REQUEST_CATEGORIES = new Set(['skincare', 'makeup', 'perfume', 'foundation']);
-const ALLOWED_STORES = new Set(['amazon', 'nykaa', 'myntra', 'tira', 'purplle', 'zara']);
 
 function timingSafeMatch(candidate: string, secret: string): boolean {
   const a = crypto.createHash('sha256').update(candidate).digest();
@@ -155,13 +155,16 @@ export function createApp() {
 
   const publicApiLimiter = createRateLimiter(60_000, 60);
   const adminApiLimiter = createRateLimiter(60_000, 20);
+  const affiliateLimitMax = Math.max(1, Number(process.env.AFFILIATE_RATE_LIMIT_MAX) || 40);
+  const affiliateRedirectLimiter = createRateLimiter(60_000, affiliateLimitMax);
 
   function requireAdminAuth(isHtmlView: boolean) {
     return (req: Request, res: Response, next: NextFunction) => {
       const adminToken = (process.env.ADMIN_TOKEN || '').trim();
       if (!adminToken) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         if (isHtmlView) {
-          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
           return res.status(503).render('404', {
             currentRoute: '',
             pageTitle: 'Insights Console Disabled | CherryChic Lab',
@@ -181,9 +184,10 @@ export function createApp() {
 
       const provided = extractAdminSecretFromRequest(req);
       if (!provided || !timingSafeMatch(provided, adminToken)) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         if (isHtmlView) {
           res.setHeader('WWW-Authenticate', 'Basic realm="CherryChic Insights Admin"');
-          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
           return res.status(401).send('Authentication required.');
         }
         return res.status(401).json({ success: false, message: 'Unauthorized.' });
@@ -295,21 +299,33 @@ export function createApp() {
   // 2. OUTBOUND AFFILIATE REDIRECT ENGINE (/buy.php & /buy)
   // -------------------------------------------------------------
   function handleAffiliateRedirect(req: Request, res: Response) {
-    const rawStore = String(req.query.store ?? 'amazon').trim().toLowerCase();
-    const store = ALLOWED_STORES.has(rawStore) ? rawStore : 'nykaa';
-    const rawQuery = String(req.query.q ?? '').trim().slice(0, 200);
-    const asin = String(req.query.asin ?? '').trim().toUpperCase();
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
 
-    if (!rawQuery && !/^[A-Z0-9]{10}$/.test(asin)) {
-      return res.redirect(302, '/');
+    const validation = validateAffiliateRequest(req.query as Record<string, unknown>);
+    if (!validation.ok) {
+      console.warn(`[CherryChic Security] Rejected affiliate request (${validation.reason}) on ${req.path}`);
+      return res.status(validation.status).json({
+        success: false,
+        message: validation.message,
+      });
     }
 
+    const { store, rawQuery, asin } = validation;
     const cleanQ = cleanMerchantQuery(rawQuery);
+    if (!cleanQ && !(store === 'amazon' && asin)) {
+      console.warn(`[CherryChic Security] Rejected empty sanitized affiliate query on ${req.path}`);
+      return res.status(400).json({
+        success: false,
+        message: 'Product query or ASIN is required.',
+      });
+    }
+
     const encodedQuery = encodeURIComponent(cleanQ);
     let finalUrl: string;
 
     if (store === 'amazon') {
-      if (/^[A-Z0-9]{10}$/.test(asin)) {
+      if (asin) {
         finalUrl = `https://www.amazon.in/dp/${asin}?tag=${encodeURIComponent(AMAZON_AFFILIATE_TAG)}&linkCode=ogi&th=1&psc=1`;
       } else {
         finalUrl = `https://www.amazon.in/s?k=${encodedQuery}&i=beauty&tag=${encodeURIComponent(AMAZON_AFFILIATE_TAG)}`;
@@ -327,7 +343,7 @@ export function createApp() {
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-|-$/g, '');
-          targetUrl = `https://www.myntra.com/${encodeURIComponent(myntraSlug)}?rawQuery=${encodedQuery}`;
+          targetUrl = `https://www.myntra.com/${encodeURIComponent(myntraSlug || 'beauty')}?rawQuery=${encodedQuery}`;
           break;
         }
         case 'tira':
@@ -337,8 +353,7 @@ export function createApp() {
           targetUrl = `https://www.purplle.com/search?q=${encodedQuery}`;
           break;
         default:
-          targetUrl = `https://www.nykaa.com/search/result/?q=${encodedQuery}`;
-          break;
+          return res.status(400).json({ success: false, message: 'Unsupported retailer store.' });
       }
 
       if (CUELINKS_PUB_ID) {
@@ -348,19 +363,22 @@ export function createApp() {
       }
     }
 
+    if (!isSafeRedirectUrl(finalUrl)) {
+      console.warn(`[CherryChic Security] Blocked unsafe redirect target on ${req.path}`);
+      return res.status(400).json({ success: false, message: 'Invalid redirect destination.' });
+    }
+
     try {
       dataStore.logAffiliateClick(store, cleanQ || asin);
     } catch (err) {
       console.error('[CherryChic] Failed to log affiliate click:', err);
     }
 
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     return res.redirect(302, finalUrl);
   }
 
-  app.get('/buy.php', handleAffiliateRedirect);
-  app.get('/buy', handleAffiliateRedirect);
+  app.get('/buy.php', affiliateRedirectLimiter, handleAffiliateRedirect);
+  app.get('/buy', affiliateRedirectLimiter, handleAffiliateRedirect);
 
   // -------------------------------------------------------------
   // 3. API ENDPOINTS (For Alpine.js & Client Interactivity)
@@ -370,8 +388,8 @@ export function createApp() {
     const rawCat = String(req.body?.category ?? 'skincare').trim().toLowerCase();
     const category = ALLOWED_REQUEST_CATEGORIES.has(rawCat) ? rawCat : 'skincare';
 
-    if (!productName || productName.length < 2) {
-      return res.status(400).json({ success: false, message: 'Product name is required.' });
+    if (!productName || productName.length < 2 || isSuspiciousPayload(productName)) {
+      return res.status(400).json({ success: false, message: 'Valid product name is required.' });
     }
 
     dataStore.addProductRequest(productName, category);
@@ -576,7 +594,7 @@ export function createApp() {
     });
   });
 
-  app.get('/insights', requireAdminAuth(true), (_req: Request, res: Response) => {
+  app.get('/insights', adminApiLimiter, requireAdminAuth(true), (_req: Request, res: Response) => {
     const insights = dataStore.getClickInsights();
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');

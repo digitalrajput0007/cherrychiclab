@@ -265,37 +265,205 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     assert.equal(json.success, false);
   });
 
-  test('Affiliate redirect /buy & /buy.php work without Cuelinks, prevent open redirects, and persist clicks', async () => {
-    const amazonAsin = await fetch(`${BASE_URL}/buy.php?store=amazon&q=Minimalist&asin=B08MVD6T8V`, {
-      redirect: 'manual',
-    });
-    assert.equal(amazonAsin.status, 302);
-    assert.equal(
-      amazonAsin.headers.get('location'),
-      'https://www.amazon.in/dp/B08MVD6T8V?tag=cherrychic01-21&linkCode=ogi&th=1&psc=1'
-    );
+  test('Affiliate redirect /buy & /buy.php allowlist stores, validate inputs, prevent open redirects/probes, and persist clean clicks', async () => {
+    const validRequests = [
+      {
+        url: `${BASE_URL}/buy.php?store=amazon&q=Minimalist&asin=B08MVD6T8V`,
+        expectedLocation: 'https://www.amazon.in/dp/B08MVD6T8V?tag=cherrychic01-21&linkCode=ogi&th=1&psc=1',
+      },
+      {
+        url: `${BASE_URL}/buy?store=amazon&q=${encodeURIComponent("Paula's Choice 2% BHA Liquid Exfoliant")}`,
+        expectedPrefix: 'https://www.amazon.in/s?k=',
+      },
+      {
+        url: `${BASE_URL}/buy?store=nykaa&q=${encodeURIComponent('Maybelline 660 Touch of Spice')}`,
+        expectedPrefix: 'https://www.nykaa.com/search/result/?q=',
+      },
+      {
+        url: `${BASE_URL}/buy?store=myntra&q=${encodeURIComponent('Blue Heaven Silk & Stain Gloss Lip Tint - Soft Rose')}`,
+        expectedPrefix: 'https://www.myntra.com/',
+      },
+      {
+        url: `${BASE_URL}/buy?store=tira&q=${encodeURIComponent('Dot & Key Barrier Repair Cream')}`,
+        expectedPrefix: 'https://www.tirabeauty.com/search?q=',
+      },
+      {
+        url: `${BASE_URL}/buy?store=purplle&q=${encodeURIComponent('Lakme 9 to 5 Primer')}`,
+        expectedPrefix: 'https://www.purplle.com/search?q=',
+      },
+      {
+        url: `${BASE_URL}/buy?store=zara&q=${encodeURIComponent('Zara Rose Gourmand EDP')}`,
+        expectedPrefix: 'https://www.zara.com/in/en/search?searchTerm=',
+      },
+    ];
 
-    const nykaaFallback = await fetch(`${BASE_URL}/buy?store=nykaa&q=Maybelline%20Touch%20of%20Spice`, {
-      redirect: 'manual',
-    });
-    assert.equal(nykaaFallback.status, 302);
-    assert.ok(nykaaFallback.headers.get('location').startsWith('https://www.nykaa.com/search/result/?q='));
+    for (const reqCase of validRequests) {
+      const res = await fetch(reqCase.url, { redirect: 'manual' });
+      assert.equal(res.status, 302, `Expected 302 for ${reqCase.url}`);
+      const location = res.headers.get('location') || '';
+      if (reqCase.expectedLocation) {
+        assert.equal(location, reqCase.expectedLocation);
+      } else {
+        assert.ok(location.startsWith(reqCase.expectedPrefix), `Unexpected redirect ${location}`);
+      }
+      assert.ok(location.startsWith('https://'));
+      assert.ok((res.headers.get('cache-control') || '').includes('no-store'));
+      assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+    }
 
-    const openRedirectAttempt = await fetch(`${BASE_URL}/buy?store=https://evil.example&q=test`, {
-      redirect: 'manual',
-    });
-    assert.equal(openRedirectAttempt.status, 302);
-    assert.ok(openRedirectAttempt.headers.get('location').startsWith('https://www.nykaa.com/'));
+    const blockedUrls = [
+      `${BASE_URL}/buy?store=https://evil.example&q=test`,
+      `${BASE_URL}/buy?store=//evil.com&q=test`,
+      `${BASE_URL}/buy?store=invalidretailer&q=test`,
+      `${BASE_URL}/buy?store=amazon&q=`,
+      `${BASE_URL}/buy?store=amazon&q=Minimalist&asin=BAD_ASIN`,
+      `${BASE_URL}/buy?store=amazon&q=first&q=second`,
+      `${BASE_URL}/buy?store=amazon&q=${encodeURIComponent('A'.repeat(181))}`,
+      `${BASE_URL}/buy?store=nykaa&q=${encodeURIComponent("Blue Heaven Silk & Stain Gloss Lip Tint - Soft Rose' ORDER BY 100--")}`,
+      `${BASE_URL}/buy?store=nykaa&q=${encodeURIComponent('Maybelline UNION ALL SELECT NULL,NULL--')}`,
+      `${BASE_URL}/buy?store=amazon&q=${encodeURIComponent('0x616263646566')}`,
+      `${BASE_URL}/buy?store=amazon&q=${encodeURIComponent("' OR 1=1--")}`,
+      `${BASE_URL}/buy?store=amazon&q=${encodeURIComponent('test PG_SLEEP(5)')}`,
+      `${BASE_URL}/buy?store=nykaa&q=${encodeURIComponent('<script>alert(1)</script> Lip Tint')}`,
+    ];
+
+    for (const badUrl of blockedUrls) {
+      const res = await fetch(badUrl, { redirect: 'manual' });
+      assert.equal(res.status, 400, `Expected 400 for blocked request ${badUrl}`);
+      assert.ok((res.headers.get('cache-control') || '').includes('no-store'));
+      assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+      const body = await res.json();
+      assert.equal(body.success, false);
+      assert.ok(typeof body.message === 'string' && body.message.length > 0);
+    }
 
     const db = new DatabaseSync(tempDbPath, { readOnly: true });
     const count = Number(db.prepare('SELECT COUNT(*) AS c FROM affiliate_clicks').get().c);
     db.close();
-    assert.equal(count, CI_FIXTURE_COUNTS.affiliate_clicks + 3); // initial fixture clicks + 3 logged above
+    assert.equal(count, CI_FIXTURE_COUNTS.affiliate_clicks + validRequests.length);
+  });
+
+  test('Affiliate redirect endpoints enforce rate limits without logging excess requests', async () => {
+    const rateTempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cherrychic-rate-test-'));
+    const rateDbPath = path.join(rateTempDir, 'test.sqlite');
+    createCiDatabase(rateDbPath);
+
+    const ratePort = 3848;
+    const rateBaseUrl = `http://127.0.0.1:${ratePort}`;
+    const child = spawn(process.execPath, [PROD_BUNDLE], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        HOST: '127.0.0.1',
+        PORT: String(ratePort),
+        NODE_ENV: 'production',
+        DATABASE_PATH: rateDbPath,
+        AFFILIATE_RATE_LIMIT_MAX: '3',
+        ADMIN_TOKEN,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    try {
+      await waitForServer(rateBaseUrl);
+      for (let i = 0; i < 3; i += 1) {
+        const res = await fetch(`${rateBaseUrl}/buy?store=nykaa&q=Maybelline%20Lipstick`, {
+          redirect: 'manual',
+        });
+        assert.equal(res.status, 302);
+      }
+      const limited = await fetch(`${rateBaseUrl}/buy.php?store=nykaa&q=Maybelline%20Lipstick`, {
+        redirect: 'manual',
+      });
+      assert.equal(limited.status, 429);
+      assert.ok(limited.headers.get('retry-after'));
+      const body = await limited.json();
+      assert.equal(body.success, false);
+      assert.ok(typeof body.message === 'string' && body.message.length > 0);
+    } finally {
+      child.kill('SIGTERM');
+      await new Promise((resolve) => child.once('exit', resolve));
+      fs.rmSync(rateTempDir, { recursive: true, force: true });
+    }
+  });
+
+  test('Insights dashboard filters historical SQLi probes non-destructively, escapes XSS, and handles long queries', async () => {
+    const insightsTempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cherrychic-insights-test-'));
+    const insightsDbPath = path.join(insightsTempDir, 'insights.sqlite');
+    createCiDatabase(insightsDbPath);
+
+    const longCleanQuery = 'Rare Beauty Soft Pinch Liquid Blush Longwear Radiant Finish Sample Pack '.repeat(2).trim();
+    assert.ok(longCleanQuery.length >= 130 && longCleanQuery.length <= 180);
+    const xssPayload = '<script>alert(1)</script> Lip Tint';
+    const benignAngleQuery = 'Loreal <Hydra> & Glow Serum';
+
+    const db = new DatabaseSync(insightsDbPath);
+    const insertClick = db.prepare(
+      'INSERT INTO affiliate_clicks (store, query, clicked_at) VALUES (?, ?, ?)'
+    );
+    insertClick.run('nykaa', "Blue Heaven Silk & Stain Gloss Lip Tint - Soft Rose' ORDER BY 100--", '2026-04-01 10:00:00');
+    insertClick.run('nykaa', 'Test UNION ALL SELECT NULL,NULL--', '2026-04-01 10:01:00');
+    insertClick.run('amazon', '0x616263646566', '2026-04-01 10:02:00');
+    insertClick.run('badstore', 'legit query bad store', '2026-04-01 10:03:00');
+    insertClick.run('nykaa', longCleanQuery, '2026-04-01 10:04:00');
+    insertClick.run('amazon', xssPayload, '2026-04-01 10:05:00');
+    insertClick.run('tira', benignAngleQuery, '2026-04-01 10:06:00');
+    const totalRawRowsBefore = Number(db.prepare('SELECT COUNT(*) AS c FROM affiliate_clicks').get().c);
+    db.close();
+
+    const insightsPort = 3849;
+    const insightsBaseUrl = `http://127.0.0.1:${insightsPort}`;
+    const child = spawn(process.execPath, [PROD_BUNDLE], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        HOST: '127.0.0.1',
+        PORT: String(insightsPort),
+        NODE_ENV: 'production',
+        DATABASE_PATH: insightsDbPath,
+        ADMIN_TOKEN,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    try {
+      await waitForServer(insightsBaseUrl);
+      const basicCreds = Buffer.from(`admin:${ADMIN_TOKEN}`).toString('base64');
+      const res = await fetch(`${insightsBaseUrl}/insights`, {
+        headers: { Authorization: `Basic ${basicCreds}` },
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+      const html = await res.text();
+
+      assert.ok(!html.includes('ORDER BY 100--'), 'ORDER BY SQLi probe should be filtered from dashboard');
+      assert.ok(!html.includes('UNION ALL SELECT'), 'UNION SQLi probe should be filtered from dashboard');
+      assert.ok(!html.includes('0x616263646566'), 'Hex probe should be filtered from dashboard');
+      assert.ok(!html.includes('badstore'), 'Invalid store rows should be filtered from dashboard');
+      assert.ok(!html.includes('<script>alert(1)</script>'), 'Raw <script> tag must not appear unescaped');
+      assert.ok(!html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'XSS probe should be excluded from analytics');
+      assert.ok(!html.includes('<Hydra>'), 'Angle brackets in legitimate query must be HTML-escaped');
+      assert.ok(html.includes('&lt;Hydra&gt;'), 'Escaped angle bracket text should display safely');
+      assert.ok(html.includes(longCleanQuery), 'Long legitimate query should render cleanly');
+      assert.ok(html.includes('filtered') || html.includes('malformed') || html.includes('probe'));
+      assert.ok(html.includes('Recent Clean Click Log'));
+      assert.ok(html.includes('Recent Reader Dupe Requests'));
+
+      const dbAfter = new DatabaseSync(insightsDbPath, { readOnly: true });
+      const totalRawRowsAfter = Number(dbAfter.prepare('SELECT COUNT(*) AS c FROM affiliate_clicks').get().c);
+      dbAfter.close();
+      assert.equal(totalRawRowsAfter, totalRawRowsBefore, 'Historical DB rows must remain untouched');
+    } finally {
+      child.kill('SIGTERM');
+      await new Promise((resolve) => child.once('exit', resolve));
+      fs.rmSync(insightsTempDir, { recursive: true, force: true });
+    }
   });
 
   test('Admin routes (/insights and /api/admin/asin) enforce authentication', async () => {
     const unauthView = await fetch(`${BASE_URL}/insights`);
     assert.equal(unauthView.status, 401);
+    assert.equal(unauthView.headers.get('cache-control'), 'no-store');
 
     const unauthApi = await fetch(`${BASE_URL}/api/admin/asin`, {
       method: 'POST',
@@ -326,13 +494,20 @@ describe('CherryChic Production Server & Database Audit Suite', () => {
     assert.equal(json.asin, 'B08MVD6T8V');
   });
 
-  test('Product request endpoint validates input and persists to SQLite', async () => {
+  test('Product request endpoint validates input, blocks probes, and persists clean requests to SQLite', async () => {
     const bad = await fetch(`${BASE_URL}/api/request-dupe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ product_name: '', category: 'skincare' }),
     });
     assert.equal(bad.status, 400);
+
+    const probe = await fetch(`${BASE_URL}/api/request-dupe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_name: "Rare Beauty' UNION ALL SELECT NULL--", category: 'makeup' }),
+    });
+    assert.equal(probe.status, 400);
 
     const good = await fetch(`${BASE_URL}/api/request-dupe`, {
       method: 'POST',

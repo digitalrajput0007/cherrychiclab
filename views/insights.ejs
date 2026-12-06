@@ -35,23 +35,41 @@
         }
     }
 }">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
 
         <!-- Header -->
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-lab-border">
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs font-mono uppercase tracking-wider text-lab-burgundy">Internal Revenue Operations (noindex)</p>
                 <h1 class="font-serif text-3xl sm:text-4xl font-bold text-lab-obsidian mt-1">
                     Click Insights &amp; Amazon ASIN Manager
                 </h1>
                 <p class="text-sm text-lab-graphite mt-2 max-w-2xl">
-                    Track outbound affiliate clicks by retailer, see which top-clicked products already route directly to verified Amazon India <code class="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-lab-border">/dp/ASIN</code> pages, and attach new ASINs in one click.
+                    Track legitimate outbound affiliate clicks by retailer, inspect recent click timestamps, and attach verified Amazon India <code class="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-lab-border">/dp/ASIN</code> links.
                 </p>
             </div>
-            <a href="/dupes" class="text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap">
+            <a href="/dupes" class="text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap shrink-0">
                 Back to Directory →
             </a>
         </div>
+
+        <!-- Filtered Automated Traffic Notice (Preserves Raw Historical DB Records) -->
+        <% if (insights.filteredSuspiciousClicksCount > 0 || insights.filteredSuspiciousRequestsCount > 0) { %>
+            <div class="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs sm:text-sm text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0 break-words">
+                    <strong class="font-semibold">Automated Probe Filtering Active:</strong>
+                    Excluded
+                    <span class="font-mono font-bold"><%= insights.filteredSuspiciousClicksCount %></span> suspicious/malformed click record(s)
+                    <% if (insights.filteredSuspiciousRequestsCount > 0) { %>
+                        and <span class="font-mono font-bold"><%= insights.filteredSuspiciousRequestsCount %></span> suspicious request(s)
+                    <% } %>
+                    from analytics below. Original database rows remain preserved for audit.
+                </div>
+                <span class="text-xs font-mono text-amber-800 shrink-0">
+                    Raw DB clicks: <%= insights.rawTotalClicks %>
+                </span>
+            </div>
+        <% } %>
 
         <!-- Feedback Toast -->
         <div x-show="statusMsg" x-cloak :class="statusOk ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'" class="p-4 rounded-xl border text-sm font-semibold">
@@ -60,66 +78,72 @@
 
         <!-- 4 KPI Summary Strip -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl border border-lab-border p-5">
-                <p class="text-xs text-lab-muted font-medium">Logged Outbound Clicks</p>
+            <div class="bg-white rounded-2xl border border-lab-border p-5 min-w-0">
+                <p class="text-xs text-lab-muted font-medium">Legitimate Outbound Clicks</p>
                 <p class="text-3xl font-mono tabular-nums font-bold text-lab-obsidian mt-1"><%= insights.totalClicks %></p>
             </div>
-            <div class="bg-white rounded-2xl border border-lab-border p-5">
+            <div class="bg-white rounded-2xl border border-lab-border p-5 min-w-0">
                 <p class="text-xs text-lab-muted font-medium">Direct Verified ASIN Dupes</p>
                 <p class="text-3xl font-mono tabular-nums font-bold text-emerald-700 mt-1"><%= insights.directAsinDupesCount %> / <%= insights.totalDupesCount %></p>
             </div>
-            <div class="bg-white rounded-2xl border border-lab-border p-5">
+            <div class="bg-white rounded-2xl border border-lab-border p-5 min-w-0">
                 <p class="text-xs text-lab-muted font-medium">Direct ASIN Coverage</p>
                 <p class="text-3xl font-mono tabular-nums font-bold text-lab-obsidian mt-1"><%= insights.asinCoveragePct %>%</p>
             </div>
-            <div class="bg-white rounded-2xl border border-lab-border p-5">
+            <div class="bg-white rounded-2xl border border-lab-border p-5 min-w-0">
                 <p class="text-xs text-lab-muted font-medium">Reader Dupe Requests</p>
-                <p class="text-3xl font-mono tabular-nums font-bold text-lab-obsidian mt-1"><%= insights.recentRequests.length %></p>
+                <p class="text-3xl font-mono tabular-nums font-bold text-lab-obsidian mt-1"><%= insights.totalRequestsCount %></p>
             </div>
         </div>
 
         <!-- Store Breakdown -->
         <div class="bg-white rounded-2xl border border-lab-border p-6">
             <h2 class="font-serif text-xl font-bold text-lab-obsidian mb-4">Clicks by Retailer</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <% insights.storeBreakdown.forEach(function(row) { %>
-                    <div class="p-4 rounded-xl bg-lab-alabaster border border-lab-border">
-                        <div class="text-xs uppercase font-mono text-lab-muted"><%= row.store %></div>
-                        <div class="text-2xl font-mono tabular-nums font-bold text-lab-obsidian mt-1"><%= row.count %></div>
-                        <div class="text-xs text-lab-graphite mt-0.5"><%= row.pct %>% of outbound clicks</div>
-                    </div>
-                <% }); %>
-            </div>
+            <% if (insights.storeBreakdown.length === 0) { %>
+                <div class="p-6 rounded-xl bg-lab-alabaster border border-lab-border text-sm text-lab-muted text-center">
+                    No legitimate outbound retailer clicks recorded yet.
+                </div>
+            <% } else { %>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <% insights.storeBreakdown.forEach(function(row) { %>
+                        <div class="p-4 rounded-xl bg-lab-alabaster border border-lab-border min-w-0">
+                            <div class="text-xs uppercase font-mono text-lab-muted truncate"><%= row.store %></div>
+                            <div class="text-2xl font-mono tabular-nums font-bold text-lab-obsidian mt-1"><%= row.count %></div>
+                            <div class="text-xs text-lab-graphite mt-0.5"><%= row.pct %>% of clean clicks</div>
+                        </div>
+                    <% }); %>
+                </div>
+            <% } %>
         </div>
 
         <!-- Top Clicked Products + Live ASIN Status -->
-        <div class="bg-white rounded-2xl border border-lab-border p-6 overflow-x-auto">
-            <div class="flex items-center justify-between gap-4 mb-4">
-                <div>
+        <div class="bg-white rounded-2xl border border-lab-border p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div class="min-w-0">
                     <h2 class="font-serif text-xl font-bold text-lab-obsidian">Top-Clicked Outbound Queries</h2>
                     <p class="text-xs text-lab-muted mt-0.5">Verify that every high-click Amazon query is mapped to a direct 10-character ASIN.</p>
                 </div>
             </div>
-            <table class="w-full text-left border-collapse min-w-[760px] text-sm">
-                <thead>
-                    <tr class="border-b border-lab-border text-xs uppercase text-lab-muted">
-                        <th class="py-3 pr-4">Query / Product</th>
-                        <th class="py-3 px-3 text-right">Clicks</th>
-                        <th class="py-3 px-4">Matched Catalog Item</th>
-                        <th class="py-3 pl-4">Amazon ASIN Mapping</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-lab-border/70">
+
+            <% if (insights.topClicked.length === 0) { %>
+                <div class="p-6 rounded-xl bg-lab-alabaster border border-lab-border text-sm text-lab-muted text-center">
+                    No legitimate outbound queries logged yet.
+                </div>
+            <% } else { %>
+                <!-- Responsive Mobile Card View (< md) -->
+                <div class="md:hidden divide-y divide-lab-border/70">
                     <% insights.topClicked.forEach(function(item) { %>
-                        <tr>
-                            <td class="py-3.5 pr-4 font-medium text-lab-obsidian">
-                                <%= item.query %>
-                                <div class="text-xs text-lab-muted mt-0.5">
-                                    <%= Object.entries(item.stores).map(([s, c]) => `${s}: ${c}`).join(' · ') %>
+                        <div class="py-4 space-y-2.5 min-w-0">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-medium text-sm text-lab-obsidian break-words [overflow-wrap:anywhere]"><%= item.query %></p>
+                                    <p class="text-xs text-lab-muted mt-0.5 break-words">
+                                        <%= Object.entries(item.stores).map(([s, c]) => `${s}: ${c}`).join(' · ') %> · Last: <span class="font-mono"><%= item.lastClickedAt %></span>
+                                    </p>
                                 </div>
-                            </td>
-                            <td class="py-3.5 px-3 text-right font-mono tabular-nums font-bold text-lab-obsidian"><%= item.clicks %></td>
-                            <td class="py-3.5 px-4 text-xs text-lab-graphite">
+                                <span class="font-mono tabular-nums font-bold text-sm text-lab-obsidian shrink-0 px-2 py-0.5 rounded bg-lab-alabaster border border-lab-border"><%= item.clicks %></span>
+                            </div>
+                            <div class="text-xs text-lab-graphite min-w-0 break-words">
                                 <% if (item.matchedDupeSlug) { %>
                                     <a href="<%= (item.matchedCat === 'perfume' ? '/perfume-clone/' : '/dupe/') + encodeURIComponent(item.matchedDupeSlug) %>" class="font-semibold text-lab-obsidian hover:text-lab-burgundy">
                                         <%= item.matchedDupeBrand %> — <%= item.matchedDupeName %>
@@ -127,82 +151,201 @@
                                 <% } else { %>
                                     <span class="text-lab-muted">Unmatched custom query</span>
                                 <% } %>
-                            </td>
-                            <td class="py-3.5 pl-4">
-                                <% if (item.matchedDupeId) { %>
-                                    <div class="flex items-center gap-2">
-                                        <input type="text"
-                                               maxlength="10"
-                                               value="<%= item.matchedAsin || '' %>"
-                                               x-init="asinDrafts[<%= item.matchedDupeId %>] = <%= JSON.stringify(item.matchedAsin || '') %>"
-                                               x-model="asinDrafts[<%= item.matchedDupeId %>]"
-                                               placeholder="e.g. B08MVD6T8V"
-                                               class="w-32 px-2.5 py-1.5 text-xs font-mono uppercase rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:outline-none focus:border-lab-burgundy">
-                                        <button type="button"
-                                                @click="saveAsin(<%= item.matchedDupeId %>, asinDrafts[<%= item.matchedDupeId %>])"
-                                                :disabled="savingId === <%= item.matchedDupeId %>"
-                                                class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors disabled:opacity-50">
-                                            Save
-                                        </button>
-                                        <% if (item.matchedAsin) { %>
-                                            <span class="text-xs font-semibold text-emerald-700">Verified</span>
-                                        <% } %>
-                                    </div>
-                                <% } else { %>
-                                    <span class="text-xs text-lab-muted">—</span>
-                                <% } %>
-                            </td>
-                        </tr>
+                            </div>
+                            <% if (item.matchedDupeId) { %>
+                                <div class="flex items-center gap-2 pt-1">
+                                    <input type="text"
+                                           maxlength="10"
+                                           value="<%= item.matchedAsin || '' %>"
+                                           x-init="asinDrafts[<%= item.matchedDupeId %>] = <%= JSON.stringify(item.matchedAsin || '') %>"
+                                           x-model="asinDrafts[<%= item.matchedDupeId %>]"
+                                           placeholder="e.g. B08MVD6T8V"
+                                           class="w-32 px-2.5 py-1.5 text-xs font-mono uppercase rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:outline-none focus:border-lab-burgundy">
+                                    <button type="button"
+                                            @click="saveAsin(<%= item.matchedDupeId %>, asinDrafts[<%= item.matchedDupeId %>])"
+                                            :disabled="savingId === <%= item.matchedDupeId %>"
+                                            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors disabled:opacity-50">
+                                        Save
+                                    </button>
+                                    <% if (item.matchedAsin) { %>
+                                        <span class="text-xs font-semibold text-emerald-700">Verified</span>
+                                    <% } %>
+                                </div>
+                            <% } %>
+                        </div>
                     <% }); %>
-                </tbody>
-            </table>
+                </div>
+
+                <!-- Desktop Table View (>= md) -->
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full table-fixed text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-lab-border text-xs uppercase text-lab-muted">
+                                <th class="py-3 pr-4 w-[36%]">Query / Product</th>
+                                <th class="py-3 px-3 text-right w-[10%]">Clicks</th>
+                                <th class="py-3 px-4 w-[28%]">Matched Catalog Item</th>
+                                <th class="py-3 pl-4 w-[26%]">Amazon ASIN Mapping</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-lab-border/70">
+                            <% insights.topClicked.forEach(function(item) { %>
+                                <tr>
+                                    <td class="py-3.5 pr-4 align-top min-w-0">
+                                        <div class="font-medium text-lab-obsidian break-words [overflow-wrap:anywhere] line-clamp-2" title="<%= item.query %>">
+                                            <%= item.query %>
+                                        </div>
+                                        <div class="text-xs text-lab-muted mt-1 break-words">
+                                            <%= Object.entries(item.stores).map(([s, c]) => `${s}: ${c}`).join(' · ') %>
+                                            <span class="mx-1">·</span>
+                                            <span class="font-mono"><%= item.lastClickedAt %></span>
+                                        </div>
+                                    </td>
+                                    <td class="py-3.5 px-3 text-right align-top font-mono tabular-nums font-bold text-lab-obsidian"><%= item.clicks %></td>
+                                    <td class="py-3.5 px-4 align-top text-xs text-lab-graphite min-w-0">
+                                        <% if (item.matchedDupeSlug) { %>
+                                            <a href="<%= (item.matchedCat === 'perfume' ? '/perfume-clone/' : '/dupe/') + encodeURIComponent(item.matchedDupeSlug) %>" class="font-semibold text-lab-obsidian hover:text-lab-burgundy break-words block">
+                                                <%= item.matchedDupeBrand %> — <%= item.matchedDupeName %>
+                                            </a>
+                                        <% } else { %>
+                                            <span class="text-lab-muted">Unmatched custom query</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="py-3.5 pl-4 align-top">
+                                        <% if (item.matchedDupeId) { %>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <input type="text"
+                                                       maxlength="10"
+                                                       value="<%= item.matchedAsin || '' %>"
+                                                       x-init="asinDrafts[<%= item.matchedDupeId %>] = <%= JSON.stringify(item.matchedAsin || '') %>"
+                                                       x-model="asinDrafts[<%= item.matchedDupeId %>]"
+                                                       placeholder="e.g. B08MVD6T8V"
+                                                       class="w-32 px-2.5 py-1.5 text-xs font-mono uppercase rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:outline-none focus:border-lab-burgundy">
+                                                <button type="button"
+                                                        @click="saveAsin(<%= item.matchedDupeId %>, asinDrafts[<%= item.matchedDupeId %>])"
+                                                        :disabled="savingId === <%= item.matchedDupeId %>"
+                                                        class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors disabled:opacity-50">
+                                                    Save
+                                                </button>
+                                                <% if (item.matchedAsin) { %>
+                                                    <span class="text-xs font-semibold text-emerald-700">Verified</span>
+                                                <% } %>
+                                            </div>
+                                        <% } else { %>
+                                            <span class="text-xs text-lab-muted">—</span>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+        </div>
+
+        <!-- Recent Legitimate Clicks & Recent Reader Requests -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-lab-border p-6 min-w-0">
+                <h2 class="font-serif text-xl font-bold text-lab-obsidian mb-1">Recent Clean Click Log</h2>
+                <p class="text-xs text-lab-muted mb-4">Latest 25 validated outbound clicks with retailer and timestamp.</p>
+                <% if (insights.recentClicks.length === 0) { %>
+                    <div class="p-5 rounded-xl bg-lab-alabaster border border-lab-border text-sm text-lab-muted text-center">
+                        No recent valid clicks to display.
+                    </div>
+                <% } else { %>
+                    <div class="divide-y divide-lab-border/70 max-h-[380px] overflow-y-auto pr-1">
+                        <% insights.recentClicks.forEach(function(c) { %>
+                            <div class="py-3 flex items-start justify-between gap-3 text-sm min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-lab-alabaster border border-lab-border text-lab-obsidian mr-1.5"><%= c.store %></span>
+                                    <span class="font-medium text-lab-obsidian break-words [overflow-wrap:anywhere]"><%= c.query %></span>
+                                </div>
+                                <span class="text-xs font-mono text-lab-muted whitespace-nowrap shrink-0"><%= c.clicked_at %></span>
+                            </div>
+                        <% }); %>
+                    </div>
+                <% } %>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-lab-border p-6 min-w-0">
+                <h2 class="font-serif text-xl font-bold text-lab-obsidian mb-1">Recent Reader Dupe Requests (<%= insights.totalRequestsCount %>)</h2>
+                <p class="text-xs text-lab-muted mb-4">Latest reader-submitted products awaiting INCI benchmarking.</p>
+                <% if (insights.recentRequests.length === 0) { %>
+                    <div class="p-5 rounded-xl bg-lab-alabaster border border-lab-border text-sm text-lab-muted text-center">
+                        No reader dupe requests submitted yet.
+                    </div>
+                <% } else { %>
+                    <div class="divide-y divide-lab-border/70 max-h-[380px] overflow-y-auto pr-1">
+                        <% insights.recentRequests.forEach(function(req) { %>
+                            <div class="py-3 flex items-start justify-between gap-3 text-sm min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-medium text-lab-obsidian break-words [overflow-wrap:anywhere]"><%= req.product_name %></div>
+                                    <div class="text-xs font-mono uppercase text-lab-burgundy mt-0.5"><%= req.category %></div>
+                                </div>
+                                <span class="text-xs font-mono text-lab-muted whitespace-nowrap shrink-0"><%= req.created_at %></span>
+                            </div>
+                        <% }); %>
+                    </div>
+                <% } %>
+            </div>
         </div>
 
         <!-- Verified ASIN Directory & Next Priority Queue -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="bg-white rounded-2xl border border-lab-border p-6">
+            <div class="bg-white rounded-2xl border border-lab-border p-6 min-w-0">
                 <h2 class="font-serif text-xl font-bold text-lab-obsidian mb-1">Active Direct-ASIN Dupes (<%= insights.verifiedAsinDupes.length %>)</h2>
                 <p class="text-xs text-lab-muted mb-4">These dupes open exact Amazon India product pages directly with your Associate tag.</p>
-                <div class="divide-y divide-lab-border/70 max-h-[420px] overflow-y-auto pr-1">
-                    <% insights.verifiedAsinDupes.forEach(function(d) { %>
-                        <div class="py-3 flex items-center justify-between gap-3 text-sm">
-                            <div class="min-w-0">
-                                <div class="font-semibold text-lab-obsidian truncate"><%= d.dupe_brand %> <%= d.dupe_name %></div>
-                                <div class="text-xs text-lab-muted truncate">Dupe for <%= d.orig_brand %> <%= d.orig_name %></div>
+                <% if (insights.verifiedAsinDupes.length === 0) { %>
+                    <div class="p-5 rounded-xl bg-lab-alabaster border border-lab-border text-sm text-lab-muted text-center">
+                        No direct ASIN dupes configured yet.
+                    </div>
+                <% } else { %>
+                    <div class="divide-y divide-lab-border/70 max-h-[420px] overflow-y-auto pr-1">
+                        <% insights.verifiedAsinDupes.forEach(function(d) { %>
+                            <div class="py-3 flex items-center justify-between gap-3 text-sm min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-semibold text-lab-obsidian truncate"><%= d.dupe_brand %> <%= d.dupe_name %></div>
+                                    <div class="text-xs text-lab-muted truncate">Dupe for <%= d.orig_brand %> <%= d.orig_name %></div>
+                                </div>
+                                <a href="<%= affiliateBuyUrl('amazon', d.dupe_brand + ' ' + d.dupe_name, d.dupe_asin) %>" target="_blank" rel="nofollow sponsored noopener" class="font-mono text-xs font-bold text-emerald-700 hover:underline shrink-0">
+                                    <%= d.dupe_asin %> ↗
+                                </a>
                             </div>
-                            <a href="<%= affiliateBuyUrl('amazon', d.dupe_brand + ' ' + d.dupe_name, d.dupe_asin) %>" target="_blank" rel="nofollow sponsored noopener" class="font-mono text-xs font-bold text-emerald-700 hover:underline shrink-0">
-                                <%= d.dupe_asin %> ↗
-                            </a>
-                        </div>
-                    <% }); %>
-                </div>
+                        <% }); %>
+                    </div>
+                <% } %>
             </div>
 
-            <div class="bg-white rounded-2xl border border-lab-border p-6">
+            <div class="bg-white rounded-2xl border border-lab-border p-6 min-w-0">
                 <h2 class="font-serif text-xl font-bold text-lab-obsidian mb-1">Next Priority Dupes for ASIN Mapping</h2>
                 <p class="text-xs text-lab-muted mb-4">High-match Amazon-eligible dupes currently using cleaned Amazon Beauty search.</p>
-                <div class="divide-y divide-lab-border/70 max-h-[420px] overflow-y-auto pr-1">
-                    <% insights.priorityMissingAsinDupes.forEach(function(d) { %>
-                        <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                            <div class="min-w-0 flex-1">
-                                <div class="font-semibold text-lab-obsidian truncate"><%= d.dupe_brand %> <%= d.dupe_name %></div>
-                                <div class="text-xs text-lab-muted"><%= d.match_score %>% match · <%= formatInr(d.dupe_mrp) %></div>
+                <% if (insights.priorityMissingAsinDupes.length === 0) { %>
+                    <div class="p-5 rounded-xl bg-lab-alabaster border border-lab-border text-sm text-lab-muted text-center">
+                        All eligible catalog dupes have verified Amazon ASINs mapped.
+                    </div>
+                <% } else { %>
+                    <div class="divide-y divide-lab-border/70 max-h-[420px] overflow-y-auto pr-1">
+                        <% insights.priorityMissingAsinDupes.forEach(function(d) { %>
+                            <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-sm min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-semibold text-lab-obsidian truncate"><%= d.dupe_brand %> <%= d.dupe_name %></div>
+                                    <div class="text-xs text-lab-muted"><%= d.match_score %>% match · <%= formatInr(d.dupe_mrp) %></div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <input type="text"
+                                           maxlength="10"
+                                           x-model="asinDrafts[<%= d.dupe_id %>]"
+                                           placeholder="B0..."
+                                           class="w-28 px-2 py-1 text-xs font-mono uppercase rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:outline-none focus:border-lab-burgundy">
+                                    <button type="button"
+                                            @click="saveAsin(<%= d.dupe_id %>, asinDrafts[<%= d.dupe_id %>])"
+                                            class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors">
+                                        Add
+                                    </button>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <input type="text"
-                                       maxlength="10"
-                                       x-model="asinDrafts[<%= d.dupe_id %>]"
-                                       placeholder="B0..."
-                                       class="w-28 px-2 py-1 text-xs font-mono uppercase rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:outline-none focus:border-lab-burgundy">
-                                <button type="button"
-                                        @click="saveAsin(<%= d.dupe_id %>, asinDrafts[<%= d.dupe_id %>])"
-                                        class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors">
-                                    Add
-                                </button>
-                            </div>
-                        </div>
-                    <% }); %>
-                </div>
+                        <% }); %>
+                    </div>
+                <% } %>
             </div>
         </div>
 
