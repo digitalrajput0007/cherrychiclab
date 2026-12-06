@@ -1,0 +1,240 @@
+<%
+const _pageTitle = typeof pageTitle !== 'undefined' && pageTitle ? pageTitle : 'CherryChic Lab – Verified Indian Beauty Dupes & Perfume Clones';
+const _pageDescription = typeof pageDescription !== 'undefined' && pageDescription ? pageDescription : 'Compare 200+ luxury skincare, viral makeup, and niche perfume dupes available in India with INCI overlap, honest trade-offs, and verified INR savings.';
+const _currentRoute = typeof currentRoute !== 'undefined' && currentRoute ? currentRoute : '/';
+const _ogImage = typeof ogImage !== 'undefined' && ogImage ? ogImage : siteUrl + '/og-card.jpg';
+const _ogType = typeof ogType !== 'undefined' && ogType ? ogType : 'website';
+const _noIndex = typeof noIndex !== 'undefined' && Boolean(noIndex);
+%>
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth bg-[#FAF8F5] overflow-x-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= _pageTitle %></title>
+    <meta name="description" content="<%= _pageDescription %>">
+    <% if (_noIndex) { %>
+    <meta name="robots" content="noindex, nofollow">
+    <% } %>
+    <link rel="canonical" href="<%= siteUrl %><%= _currentRoute %>">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+    <!-- OpenGraph / Social Sharing -->
+    <meta property="og:type" content="<%= _ogType %>">
+    <meta property="og:title" content="<%= _pageTitle %>">
+    <meta property="og:description" content="<%= _pageDescription %>">
+    <meta property="og:url" content="<%= siteUrl %><%= _currentRoute %>">
+    <meta property="og:site_name" content="CherryChic Beauty & Fragrance Lab">
+    <meta property="og:image" content="<%= _ogImage %>">
+    <meta property="og:image:alt" content="<%= _pageTitle %>">
+
+    <!-- Twitter / X Social Cards -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<%= _pageTitle %>">
+    <meta name="twitter:description" content="<%= _pageDescription %>">
+    <meta name="twitter:image" content="<%= _ogImage %>">
+
+    <!-- High-Fashion Editorial Typography (Google Fonts) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        lab: {
+                            alabaster: '#FAF8F5',
+                            silk: '#F3EFEA',
+                            ivory: '#FFFFFF',
+                            border: '#E8E3DC',
+                            borderDark: '#D8D1C7',
+                            obsidian: '#141413',
+                            graphite: '#5C5852',
+                            muted: '#8C877E',
+                            burgundy: '#9E1B32',
+                            burgundyDark: '#7A1324',
+                            burgundyLight: '#FBEBEF',
+                            emeraldText: '#1B4332',
+                            emeraldBg: '#E8F3EE',
+                            amberText: '#9A3412',
+                            amberBg: '#FEF3C7',
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', '"Instrument Serif"', 'Georgia', 'serif'],
+                        display: ['"Instrument Serif"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+                    },
+                    boxShadow: {
+                        'lab': '0 12px 32px -12px rgba(20, 20, 19, 0.05)',
+                        'lab-hover': '0 20px 40px -16px rgba(20, 20, 19, 0.1)',
+                        'swatch': 'inset 0 -3px 6px rgba(0,0,0,0.25), 0 4px 10px rgba(20,20,19,0.08)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+
+    <style>
+        [x-cloak] { display: none !important; }
+        
+        /* Realistic 3D Cosmetic Smear / Droplet */
+        .swatch-droplet {
+            position: relative;
+            box-shadow: inset 0 -3px 6px rgba(0,0,0,0.25), 0 4px 12px rgba(20,20,19,0.08);
+            border: 1px solid rgba(232, 227, 220, 0.9);
+        }
+        .swatch-droplet::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: radial-gradient(circle at 30% 28%, rgba(255,255,255,0.55), transparent 52%);
+            pointer-events: none;
+        }
+
+        /* Subtle Architectural Grid Texture */
+        .lab-pattern {
+            background-image: radial-gradient(#E8E3DC 0.75px, transparent 0.75px);
+            background-size: 20px 20px;
+        }
+
+        /* Custom selection highlight */
+        ::selection {
+            background-color: #9E1B32;
+            color: #FFFFFF;
+        }
+    </style>
+</head>
+<body class="bg-lab-alabaster text-lab-obsidian font-sans antialiased min-h-screen flex flex-col selection:bg-lab-burgundy selection:text-white overflow-x-hidden" x-data="{ mobileMenuOpen: false, requestModalOpen: false }" @keydown.window.meta.k.prevent="$refs.headerSearch && $refs.headerSearch.focus()" @keydown.window.ctrl.k.prevent="$refs.headerSearch && $refs.headerSearch.focus()">
+
+    <!-- Slim Editorial Trust Bar -->
+    <div class="bg-lab-obsidian text-stone-300 text-[11px] py-1.5 px-4 border-b border-black">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <span class="hidden md:inline-block tracking-wide">Independent Indian Beauty &amp; Fragrance Index</span>
+            <span class="mx-auto md:mx-0 text-stone-200">
+                100% Unsponsored Benchmarks · <a href="/about" class="underline underline-offset-2 text-white hover:text-stone-300 transition-colors">How We Test</a>
+            </span>
+            <span class="hidden md:inline-block text-stone-400">
+                200+ Matches · Direct Amazon India ASINs
+            </span>
+        </div>
+    </div>
+
+    <!-- Clean 3-Zone Editorial Top Bar -->
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-lab-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between gap-6 h-16">
+                
+                <!-- Zone 1: Clean Single-Line Editorial Wordmark -->
+                <a href="/" class="flex items-center gap-2.5 shrink-0 group whitespace-nowrap">
+                    <svg class="w-7 h-7 shrink-0" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M 52 17 C 43 25, 36 34, 37 50" fill="none" stroke="#9E1B32" stroke-width="3.5" stroke-linecap="round"/>
+                        <path d="M 52 17 C 58 23, 64 32, 65 44" fill="none" stroke="#9E1B32" stroke-width="3.2" stroke-linecap="round"/>
+                        <path d="M 52 17 C 58 8, 73 8, 78 14 C 72 23, 58 23, 52 17 Z" fill="#1B4332"/>
+                        <path d="M 65 44 C 70 41, 82 45, 82 58 C 82 70, 74 77, 65 77 C 56 77, 48 70, 48 58 C 48 45, 60 41, 65 44 Z" fill="#7A1324"/>
+                        <circle cx="55" cy="50" r="2.2" fill="#FFFFFF" opacity="0.85"/>
+                        <path d="M 37 49 C 42 46, 54 50, 54 64 C 54 75, 46 83, 37 83 C 27 83, 19 75, 19 64 C 19 50, 32 46, 37 49 Z" fill="#9E1B32"/>
+                        <circle cx="27" cy="54" r="2.5" fill="#FFFFFF" opacity="0.9"/>
+                    </svg>
+                    <span class="font-serif text-2xl font-bold tracking-tight text-lab-obsidian group-hover:text-lab-burgundy transition-colors">
+                        CherryChic
+                    </span>
+                </a>
+
+                <!-- Zone 2: Clean Unboxed Text Navigation Links -->
+                <nav class="hidden md:flex items-center gap-7 text-sm font-medium">
+                    <a href="/dupes" class="py-1 whitespace-nowrap shrink-0 transition-colors <%= _currentRoute === '/dupes' ? 'text-lab-burgundy font-semibold border-b-2 border-lab-burgundy' : 'text-lab-graphite hover:text-lab-obsidian' %>">
+                        Dupes
+                    </a>
+                    <a href="/perfumes" class="py-1 whitespace-nowrap shrink-0 transition-colors <%= _currentRoute === '/perfumes' ? 'text-lab-burgundy font-semibold border-b-2 border-lab-burgundy' : 'text-lab-graphite hover:text-lab-obsidian' %>">
+                        Perfumes
+                    </a>
+                    <a href="/guides" class="py-1 whitespace-nowrap shrink-0 transition-colors <%= _currentRoute.startsWith('/guides') ? 'text-lab-burgundy font-semibold border-b-2 border-lab-burgundy' : 'text-lab-graphite hover:text-lab-obsidian' %>">
+                        Guides
+                    </a>
+                    <a href="/routine-checker" class="py-1 whitespace-nowrap shrink-0 transition-colors <%= _currentRoute === '/routine-checker' ? 'text-lab-burgundy font-semibold border-b-2 border-lab-burgundy' : 'text-lab-graphite hover:text-lab-obsidian' %>">
+                        Routine Lab
+                    </a>
+                    <a href="/shade-finder" class="py-1 whitespace-nowrap shrink-0 transition-colors <%= _currentRoute === '/shade-finder' ? 'text-lab-burgundy font-semibold border-b-2 border-lab-burgundy' : 'text-lab-graphite hover:text-lab-obsidian' %>">
+                        Shades
+                    </a>
+                </nav>
+
+                <!-- Zone 3: Compact Search + Single Primary Action -->
+                <div class="hidden md:flex items-center gap-3 shrink-0">
+                    <form action="/dupes" method="GET" class="relative w-40 lg:w-52">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="w-3.5 h-3.5 text-lab-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35"></path>
+                            </svg>
+                        </div>
+                        <input x-ref="headerSearch" name="q" type="text" placeholder="Search dupes..." class="w-full pl-8 pr-7 py-1.5 text-xs font-medium rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:border-lab-obsidian focus:outline-none transition-colors placeholder-lab-muted text-lab-obsidian">
+                        <span class="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-[10px] font-mono text-lab-muted">⌘K</span>
+                    </form>
+
+                    <button @click="requestModalOpen = true" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors whitespace-nowrap shrink-0">
+                        Request Dupe
+                    </button>
+                </div>
+
+                <!-- Mobile Controls -->
+                <div class="md:hidden flex items-center gap-2 shrink-0">
+                    <button @click="requestModalOpen = true" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-lab-obsidian text-white whitespace-nowrap">
+                        Request
+                    </button>
+                    <button @click="mobileMenuOpen = !mobileMenuOpen" class="p-2 rounded-lg text-lab-obsidian hover:bg-lab-silk transition-colors" aria-label="Toggle Navigation Menu">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
+                            <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Mobile Drawer Navigation -->
+        <div x-show="mobileMenuOpen" x-cloak class="md:hidden border-b border-lab-border bg-white px-4 pt-3 pb-6 space-y-2">
+            <form action="/dupes" method="GET" class="relative mb-3">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <svg class="w-4 h-4 text-lab-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35"></path>
+                    </svg>
+                </div>
+                <input name="q" type="text" placeholder="Search luxury dupes, perfumes..." class="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-lab-border bg-lab-alabaster focus:bg-white focus:border-lab-obsidian focus:outline-none transition-colors text-lab-obsidian">
+            </form>
+
+            <a href="/dupes" @click="mobileMenuOpen = false" class="block px-3.5 py-2.5 rounded-lg text-sm font-medium <%= _currentRoute === '/dupes' ? 'bg-lab-silk text-lab-burgundy font-semibold' : 'text-lab-obsidian hover:bg-lab-alabaster' %>">
+                Skincare &amp; Makeup Dupes
+            </a>
+            <a href="/perfumes" @click="mobileMenuOpen = false" class="block px-3.5 py-2.5 rounded-lg text-sm font-medium <%= _currentRoute === '/perfumes' ? 'bg-lab-silk text-lab-burgundy font-semibold' : 'text-lab-obsidian hover:bg-lab-alabaster' %>">
+                Perfume Clone Vault
+            </a>
+            <a href="/guides" @click="mobileMenuOpen = false" class="block px-3.5 py-2.5 rounded-lg text-sm font-medium <%= _currentRoute.startsWith('/guides') ? 'bg-lab-silk text-lab-burgundy font-semibold' : 'text-lab-obsidian hover:bg-lab-alabaster' %>">
+                Indian Buying Guides
+            </a>
+            <a href="/routine-checker" @click="mobileMenuOpen = false" class="block px-3.5 py-2.5 rounded-lg text-sm font-medium <%= _currentRoute === '/routine-checker' ? 'bg-lab-silk text-lab-burgundy font-semibold' : 'text-lab-obsidian hover:bg-lab-alabaster' %>">
+                Routine Clash Lab
+            </a>
+            <a href="/shade-finder" @click="mobileMenuOpen = false" class="block px-3.5 py-2.5 rounded-lg text-sm font-medium <%= _currentRoute === '/shade-finder' ? 'bg-lab-silk text-lab-burgundy font-semibold' : 'text-lab-obsidian hover:bg-lab-alabaster' %>">
+                Indian Shade Matrix
+            </a>
+            <a href="/about" @click="mobileMenuOpen = false" class="block px-3.5 py-2.5 rounded-lg text-sm font-medium <%= _currentRoute === '/about' ? 'bg-lab-silk text-lab-burgundy font-semibold' : 'text-lab-obsidian hover:bg-lab-alabaster' %>">
+                About &amp; Methodology
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1">

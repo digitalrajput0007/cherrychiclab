@@ -1,0 +1,65 @@
+<%- include('header') %>
+
+<section class="py-14 bg-gradient-to-b from-rose-50/80 via-pink-50/30 to-[#FAF8F5] border-b border-rose-100">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold uppercase tracking-wider mb-4">
+            Editorial Standards &amp; Methodology
+        </span>
+        <h1 class="font-serif text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
+            How CherryChic Evaluates Beauty Dupes &amp; Fragrance Clones
+        </h1>
+        <p class="text-base sm:text-lg text-slate-600 mt-4 leading-relaxed">
+            CherryChic Beauty &amp; Fragrance Lab is an independent Indian consumer research index covering <%= totalDupesCount %>+ luxury-to-budget comparisons (including <%= totalPerfumesCount %>+ fragrance clones). We publish transparent, unsponsored comparisons so Indian shoppers know both where an alternative shines and where it differs.
+        </p>
+    </div>
+</section>
+
+<section class="py-12 bg-[#FAF8F5]">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        <div class="bg-white rounded-3xl border border-slate-200/90 p-7 sm:p-9 shadow-sm space-y-6">
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-slate-900">Our 4-Point Scoring Framework</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm text-slate-600 leading-relaxed">
+                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <span class="text-xs font-mono font-bold uppercase tracking-wider text-rose-600">01 / INCI &amp; Active Overlap</span>
+                    <h3 class="font-bold text-slate-900 text-base">Published Ingredient Lists</h3>
+                    <p>For skincare, we compare published INCI lists, key active percentages (e.g., Niacinamide, Salicylic Acid, Retinoids, Peptides), base vehicle texture, and Malassezia fungal-acne triggers.</p>
+                </div>
+                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <span class="text-xs font-mono font-bold uppercase tracking-wider text-amber-700">02 / Olfactory Accord &amp; Wear</span>
+                    <h3 class="font-bold text-slate-900 text-base">Indian Heat &amp; Humidity Testing</h3>
+                    <p>Fragrances perform differently in 35°C+ Indian humidity than in dry European winters. We track top, heart, and base note pyramids alongside realistic longevity and sillage expectations.</p>
+                </div>
+                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <span class="text-xs font-mono font-bold uppercase tracking-wider text-pink-700">03 / Undertone Accuracy</span>
+                    <h3 class="font-bold text-slate-900 text-base">Warm &amp; Olive Indian Complexions</h3>
+                    <p>Makeup swatches and foundation matches are calibrated against common Indian skin depths (MAC NC25–NC45) to call out shades that turn ashy grey or oxidize orange.</p>
+                </div>
+                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <span class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-700">04 / Honest Trade-Offs &amp; Pricing</h3>
+                    <h3 class="font-bold text-slate-900 text-base">Zero Paid Placements</h3>
+                    <p>No dupe is 100% identical. We show exact Indian MRP savings, call out differences in opening scent, texture, or packaging, and direct you to official Indian retailers to help avoid counterfeits.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200/90 p-7 sm:p-9 shadow-sm space-y-4">
+            <h2 class="font-serif text-2xl font-bold text-slate-900">How We Stay 100% Free &amp; Unsponsored</h2>
+            <p class="text-[15px] text-slate-600 leading-relaxed">
+                CherryChic does not accept brand sponsorships, paid rankings, or gifted placements to boost a product's match score. When you click an outbound retailer link (such as Amazon.in or Nykaa) and make a purchase, we may earn a small affiliate commission at <strong>zero extra cost to you</strong>. That commission funds ongoing catalog updates and free tools like our Routine Clash Checker.
+            </p>
+            <p class="text-[15px] text-slate-600 leading-relaxed">
+                <strong>Important Disclaimer:</strong> Skincare compatibility and ingredient comparisons are provided for informational purposes and do not replace medical advice from a board-certified dermatologist. Always patch-test new actives before full-face application.
+            </p>
+            <div class="pt-3 flex flex-wrap gap-3">
+                <a href="/dupes" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-sm">
+                    Browse Verified Dupes
+                </a>
+                <a href="/privacy" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors">
+                    Read Privacy &amp; Disclosure Policy
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<%- include('footer') %>

@@ -1,0 +1,377 @@
+<%
+const cloneSearchIndex = perfumesList.map((c) => {
+    const brandLower = (c.dupe_brand || '').toLowerCase();
+    const isME =
+        brandLower.includes('armaf') ||
+        brandLower.includes('lattafa') ||
+        brandLower.includes('alhambra') ||
+        brandLower.includes('afnan') ||
+        brandLower.includes('ajmal') ||
+        brandLower.includes('paris corner') ||
+        brandLower.includes('al haramain') ||
+        brandLower.includes('rasasi');
+    return {
+        slug: c.slug,
+        mrp: Number(c.dupe_mrp) || 0,
+        isME,
+        hasAsin: Boolean(c.dupe_asin),
+        intent: getIntentTag({
+            origCat: 'perfume',
+            text: `${c.orig_name} ${c.dupe_name} ${c.comparison_summary} ${c.dupe_actives || ''}`
+        }),
+        corpus: `${c.orig_brand} ${c.orig_name} ${c.dupe_brand} ${c.dupe_name} ${c.comparison_summary} ${c.orig_actives || ''} ${c.dupe_actives || ''}`.toLowerCase()
+    };
+});
+const topPerfumeTable = perfumesList.filter((c) => Boolean(c.dupe_asin)).slice(0, 6);
+%>
+<%- include('header') %>
+
+<!-- Editorial Fragrance Header Banner -->
+<section class="py-12 sm:py-14 bg-lab-alabaster border-b border-lab-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl space-y-3">
+            <p class="text-xs font-mono tracking-wider uppercase text-lab-burgundy">
+                02. Olfactory Clone &amp; Longevity Index
+            </p>
+            <h1 class="font-serif text-3xl sm:text-5xl font-bold text-lab-obsidian tracking-tight leading-[1.1]">
+                Indian Perfume Clone Finder
+            </h1>
+            <p class="text-base text-lab-graphite leading-relaxed max-w-2xl">
+                Compare <%= perfumesList.length %> designer and niche fragrances (Creed, MFK, Tom Ford, Dior, YSL) against Middle Eastern and Indian houses (Armaf, Lattafa, Maison Alhambra, Afnan, Ajmal) with honest longevity ratings for Indian heat.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- SSR Clone Cards + Instant Alpine.js Filtering -->
+<section class="py-10 sm:py-12 bg-white min-h-[800px]" x-data="{
+    search: <%= JSON.stringify(searchQuery || '') %>,
+    selectedNote: 'all',
+    selectedBudget: 'all',
+    selectedIntent: 'all',
+    index: <%= JSON.stringify(cloneSearchIndex) %>,
+    requestName: '',
+    requestLoading: false,
+    requestSuccess: false,
+    requestError: '',
+
+    get visibleSlugs() {
+        const q = this.search.trim().toLowerCase();
+        const set = new Set();
+        for (const item of this.index) {
+            if (q && !item.corpus.includes(q)) continue;
+            if (this.selectedNote !== 'all' && !item.corpus.includes(this.selectedNote.toLowerCase())) continue;
+            if (this.selectedBudget === 'under-600' && item.mrp > 600) continue;
+            if (this.selectedBudget === 'under-1500' && item.mrp > 1500) continue;
+            if (this.selectedBudget === 'middle-eastern' && !item.isME) continue;
+            if (this.selectedBudget === 'direct-asin' && !item.hasAsin) continue;
+            if (this.selectedIntent !== 'all' && item.intent !== this.selectedIntent) continue;
+            set.add(item.slug);
+        }
+        return set;
+    },
+
+    isVisible(slug) {
+        return this.visibleSlugs.has(slug);
+    },
+
+    async submitMissingFragrance() {
+        if (!this.search.trim() && !this.requestName.trim()) return;
+        const nameToSubmit = this.requestName.trim() || this.search.trim();
+        this.requestLoading = true;
+        this.requestError = '';
+        try {
+            const res = await fetch('/api/request-dupe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_name: nameToSubmit, category: 'perfume' })
+            });
+            const data = await res.json();
+            if (data.success) {
+                this.requestSuccess = true;
+            } else {
+                this.requestError = data.message || 'Error submitting request.';
+            }
+        } catch (e) {
+            this.requestError = 'Network error. Please try again.';
+        } finally {
+            this.requestLoading = false;
+        }
+    }
+}">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Controls Bar -->
+        <div class="bg-lab-alabaster/70 p-5 sm:p-6 rounded-2xl border border-lab-border space-y-5 mb-10">
+            <div class="relative w-full">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-lab-muted">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"></path>
+                    </svg>
+                </div>
+                <input x-model="search" type="text" placeholder="Search by Designer Perfume, Scent Note (Vanilla, Oud, Citrus, Rose, Coffee), or Clone house..." class="w-full pl-12 pr-12 py-3.5 rounded-xl border border-lab-borderDark bg-white text-sm sm:text-base text-lab-obsidian placeholder-lab-muted focus:outline-none focus:border-lab-obsidian transition-colors">
+                <button x-show="search.length > 0" x-cloak @click="search = ''" type="button" aria-label="Clear search" class="absolute inset-y-0 right-0 pr-4 flex items-center text-lab-muted hover:text-lab-obsidian p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Scent Note Accord Segmented Tabs -->
+            <div class="space-y-2">
+                <p class="text-xs font-mono uppercase tracking-wider text-lab-muted">Olfactory Accord</p>
+                <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-lab-silk rounded-xl">
+                    <button type="button" @click="selectedNote = 'all'" :class="selectedNote === 'all' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        All Accords
+                    </button>
+                    <button type="button" @click="selectedNote = 'vanilla'" :class="selectedNote === 'vanilla' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Vanilla &amp; Tonka
+                    </button>
+                    <button type="button" @click="selectedNote = 'oud'" :class="selectedNote === 'oud' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Oud &amp; Woody
+                    </button>
+                    <button type="button" @click="selectedNote = 'citrus'" :class="selectedNote === 'citrus' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Citrus &amp; Aquatic
+                    </button>
+                    <button type="button" @click="selectedNote = 'rose'" :class="selectedNote === 'rose' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Rose &amp; Floral
+                    </button>
+                    <button type="button" @click="selectedNote = 'coffee'" :class="selectedNote === 'coffee' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Coffee &amp; Gourmand
+                    </button>
+                    <button type="button" @click="selectedNote = 'amber'" :class="selectedNote === 'amber' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-3.5 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Boozy Amber
+                    </button>
+                </div>
+            </div>
+
+            <!-- Budget, Origin & Occasion Quick Filters -->
+            <div class="pt-4 border-t border-lab-border flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono uppercase tracking-wider text-lab-muted mr-1">Refine:</span>
+                    <button type="button" @click="selectedBudget = selectedBudget === 'under-600' ? 'all' : 'under-600'" :class="selectedBudget === 'under-600' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                        Under ₹600
+                    </button>
+                    <button type="button" @click="selectedBudget = selectedBudget === 'under-1500' ? 'all' : 'under-1500'" :class="selectedBudget === 'under-1500' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                        Under ₹1,500
+                    </button>
+                    <button type="button" @click="selectedBudget = selectedBudget === 'middle-eastern' ? 'all' : 'middle-eastern'" :class="selectedBudget === 'middle-eastern' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                        Middle Eastern Clones
+                    </button>
+                    <button type="button" @click="selectedIntent = selectedIntent === 'summer-office' ? 'all' : 'summer-office'" :class="selectedIntent === 'summer-office' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                        Summer &amp; Office
+                    </button>
+                    <button type="button" @click="selectedIntent = selectedIntent === 'evening-date' ? 'all' : 'evening-date'" :class="selectedIntent === 'evening-date' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                        Evening &amp; Date
+                    </button>
+                    <button type="button" @click="selectedBudget = selectedBudget === 'direct-asin' ? 'all' : 'direct-asin'" :class="selectedBudget === 'direct-asin' ? 'bg-lab-emeraldText text-white border-lab-emeraldText font-semibold' : 'bg-lab-emeraldBg/70 text-lab-emeraldText border-lab-emeraldText/20 hover:bg-lab-emeraldBg'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                        Direct Amazon ASIN
+                    </button>
+                    <button type="button" x-show="selectedNote !== 'all' || selectedBudget !== 'all' || selectedIntent !== 'all' || search.length > 0" x-cloak @click="selectedNote = 'all'; selectedBudget = 'all'; selectedIntent = 'all'; search = '';" class="px-2.5 py-1.5 text-xs font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap">
+                        Reset all
+                    </button>
+                </div>
+
+                <div class="text-sm text-lab-graphite">
+                    Showing <span class="text-lab-obsidian font-bold font-mono tabular-nums" x-text="visibleSlugs.size"><%= perfumesList.length %></span> fragrance matches
+                </div>
+            </div>
+        </div>
+
+        <!-- Scannable Top Perfume Clones Quick-Compare Table -->
+        <% if (topPerfumeTable.length > 0) { %>
+        <div x-show="search.length === 0 && selectedNote === 'all' && selectedBudget === 'all' && selectedIntent === 'all'" class="mb-10 bg-white rounded-2xl border border-lab-border p-6 overflow-x-auto">
+            <div class="flex flex-wrap items-end justify-between gap-3 pb-4 mb-2 border-b border-lab-border">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-wider text-lab-burgundy">Quick Comparison</p>
+                    <h2 class="font-serif text-2xl font-bold text-lab-obsidian mt-0.5">Top Verified Direct-ASIN Perfume Clones</h2>
+                </div>
+                <a href="/guides/best-middle-eastern-perfume-clones-india" class="text-xs font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap">
+                    Read UAE Perfume Guide →
+                </a>
+            </div>
+            <table class="w-full text-left border-collapse min-w-[640px] text-sm">
+                <thead>
+                    <tr class="border-b border-lab-border text-[11px] font-mono uppercase tracking-wider text-lab-muted">
+                        <th class="py-3 pr-4 font-medium">Designer / Niche Original</th>
+                        <th class="py-3 px-3 font-medium">Verified Clone</th>
+                        <th class="py-3 px-3 text-right font-medium">Clone Price</th>
+                        <th class="py-3 px-3 text-right font-medium">Longevity</th>
+                        <th class="py-3 pl-3 text-right font-medium">Listing</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-lab-border/70">
+                    <% topPerfumeTable.forEach(function(row) {
+                        const r = getRetailerStrategy(row.dupe_brand);
+                        const lg = parseLongevityInfo(row.texture_or_longevity_notes, row.dupe_name);
+                    %>
+                        <tr class="hover:bg-lab-alabaster/70 transition-colors">
+                            <td class="py-3.5 pr-4">
+                                <span class="font-semibold text-lab-obsidian"><%= row.orig_brand %></span>
+                                <span class="text-lab-graphite text-xs block truncate max-w-[220px]"><%= row.orig_name %></span>
+                            </td>
+                            <td class="py-3.5 px-3">
+                                <a href="/perfume-clone/<%= encodeURIComponent(row.slug) %>" class="font-semibold text-lab-obsidian hover:text-lab-burgundy block truncate max-w-[260px] transition-colors"><%= row.dupe_brand %> <%= row.dupe_name %></a>
+                                <span class="text-xs text-lab-muted"><%= row.match_score %>% DNA match · <%= row.savings_inr > 0 ? 'Save ' + formatInr(row.savings_inr) : 'Longevity Upgrade' %></span>
+                            </td>
+                            <td class="py-3.5 px-3 text-right font-mono tabular-nums font-bold text-lab-emeraldText whitespace-nowrap"><%= formatInr(row.dupe_mrp) %></td>
+                            <td class="py-3.5 px-3 text-right font-mono tabular-nums text-lab-graphite whitespace-nowrap"><%= lg.hoursLabel %></td>
+                            <td class="py-3.5 pl-3 text-right whitespace-nowrap">
+                                <a href="<%= affiliateBuyUrl(r.primaryStore, row.dupe_brand + ' ' + row.dupe_name, row.dupe_asin) %>" target="_blank" rel="nofollow sponsored noopener" class="inline-flex px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors">
+                                    Amazon ↗
+                                </a>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+        <% } %>
+
+        <!-- Authenticity Micro-Notice -->
+        <div class="text-xs text-lab-muted mb-6 flex flex-wrap items-center justify-between gap-2">
+            <span>Authenticity tip: For Armaf, Lattafa &amp; Afnan on Amazon India, pick Fulfilled by Amazon (Prime) or brand-authorized sellers and verify the hologram seal on arrival.</span>
+            <span>As an Amazon Associate we earn from qualifying purchases.</span>
+        </div>
+
+        <!-- SSR Single-Elevation Perfume Clone Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <% perfumesList.forEach(function(item) {
+                const pyramid = parseFragrancePyramid(item.dupe_actives);
+                const longevity = parseLongevityInfo(item.texture_or_longevity_notes, item.dupe_name);
+                const retailer = getRetailerStrategy(item.dupe_brand);
+                const fullQuery = item.dupe_brand + ' ' + item.dupe_name;
+                const visual = getCategoryVisual('perfume', null, `${item.orig_name} ${item.dupe_name} ${item.dupe_actives || ''}`);
+            %>
+                <article x-show="isVisible('<%= item.slug %>')" class="bg-lab-alabaster/50 rounded-2xl border border-lab-border overflow-hidden hover:shadow-lab-hover hover:border-lab-borderDark transition-all duration-200 flex flex-col justify-between group">
+                    <div>
+                        <!-- Editorial Fragrance Mood Photography -->
+                        <a href="/perfume-clone/<%= encodeURIComponent(item.slug) %>" class="block relative aspect-[16/8] bg-lab-obsidian overflow-hidden">
+                            <img src="<%= visual.src %>" alt="<%= visual.alt %>" referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
+                            <div class="absolute bottom-2.5 left-4 right-4 flex items-center justify-between text-xs text-white font-medium">
+                                <span><%= item.match_score %>% DNA · <%= longevity.hoursLabel %><% if (item.dupe_asin && retailer.primaryStore === 'amazon') { %> · Direct ASIN<% } %></span>
+                                <span class="font-mono tabular-nums font-semibold"><%= item.savings_inr > 0 ? 'Save ' + formatInr(item.savings_inr) : 'Longevity Upgrade' %></span>
+                            </div>
+                        </a>
+
+                        <div class="p-6 space-y-4">
+                            <!-- 1. Designer Benchmark Row -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] text-lab-muted font-medium">Instead of <%= item.orig_brand %><% if (item.orig_size) { %> · <%= item.orig_size %><% } %></p>
+                                    <p class="text-sm text-lab-graphite line-clamp-1 font-medium"><%= item.orig_name %></p>
+                                </div>
+                                <span class="font-mono tabular-nums text-sm text-lab-muted line-through shrink-0 pt-0.5"><%= formatInr(item.orig_mrp) %></span>
+                            </div>
+
+                            <!-- Hairline Divider -->
+                            <div class="border-t border-lab-border"></div>
+
+                            <!-- 2. Verified Clone Row -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-semibold text-lab-burgundy"><%= item.savings_inr > 0 ? 'Verified Clone' : 'Longevity Upgrade' %> · <%= item.dupe_brand %><% if (item.dupe_size) { %> · <%= item.dupe_size %><% } %></p>
+                                    <h3 class="font-serif text-xl font-bold text-lab-obsidian leading-snug line-clamp-2 mt-0.5">
+                                        <a href="/perfume-clone/<%= encodeURIComponent(item.slug) %>" class="hover:text-lab-burgundy transition-colors"><%= item.dupe_name %></a>
+                                    </h3>
+                                </div>
+                                <span class="font-mono tabular-nums text-xl font-bold text-lab-emeraldText shrink-0"><%= formatInr(item.dupe_mrp) %></span>
+                            </div>
+
+                            <!-- 3. Clean Typographic Olfactory Pyramid -->
+                            <div class="pt-3 border-t border-lab-border/80 space-y-1.5 text-xs">
+                                <% if (pyramid.top.length > 0) { %>
+                                    <div class="flex items-baseline gap-2">
+                                        <span class="font-mono text-[10px] uppercase tracking-wider text-lab-muted w-11 shrink-0">Top</span>
+                                        <span class="text-lab-graphite line-clamp-1"><%= pyramid.top.join(', ') %></span>
+                                    </div>
+                                <% } %>
+                                <% if (pyramid.heart.length > 0) { %>
+                                    <div class="flex items-baseline gap-2">
+                                        <span class="font-mono text-[10px] uppercase tracking-wider text-lab-muted w-11 shrink-0">Heart</span>
+                                        <span class="text-lab-graphite line-clamp-1"><%= pyramid.heart.join(', ') %></span>
+                                    </div>
+                                <% } %>
+                                <% if (pyramid.base.length > 0) { %>
+                                    <div class="flex items-baseline gap-2">
+                                        <span class="font-mono text-[10px] uppercase tracking-wider text-lab-muted w-11 shrink-0">Base</span>
+                                        <span class="text-lab-graphite line-clamp-1"><%= pyramid.base.join(', ') %></span>
+                                    </div>
+                                <% } %>
+                            </div>
+
+                            <!-- 4. Honest Dynamic Longevity & Projection Strip -->
+                            <div class="pt-3 border-t border-lab-border/80 flex items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-1" aria-label="Longevity rating <%= longevity.score %> out of 5">
+                                        <% for (let i = 1; i <= 5; i++) { %>
+                                            <span class="h-1.5 w-4 rounded-xs <%= longevity.score >= i ? 'bg-lab-obsidian' : 'bg-lab-borderDark/70' %>"></span>
+                                        <% } %>
+                                    </div>
+                                    <span class="font-mono tabular-nums font-semibold text-lab-obsidian"><%= longevity.hoursLabel %></span>
+                                </div>
+                                <span class="text-lab-graphite truncate"><%= longevity.projectionLabel %></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Direct Buy CTAs -->
+                    <div class="px-6 pb-6 pt-4 border-t border-lab-border/80 space-y-3">
+                        <a href="<%= affiliateBuyUrl(retailer.primaryStore, fullQuery, item.dupe_asin) %>"
+                           target="_blank" rel="nofollow sponsored noopener"
+                           class="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white flex items-center justify-center gap-2 transition-colors">
+                            <span><%= item.dupe_asin && retailer.primaryStore === 'amazon' ? 'View Verified Bottle on Amazon' : retailer.primaryLabel %></span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+
+                        <div class="flex items-center justify-between text-xs text-lab-graphite pt-0.5">
+                            <div class="flex items-center gap-2.5">
+                                <a href="<%= affiliateBuyUrl('nykaa', fullQuery) %>" target="_blank" rel="nofollow sponsored noopener" class="hover:text-lab-obsidian transition-colors">Nykaa ↗</a>
+                                <span class="text-lab-borderDark" aria-hidden="true">·</span>
+                                <a href="<%= affiliateBuyUrl('myntra', fullQuery) %>" target="_blank" rel="nofollow sponsored noopener" class="hover:text-lab-obsidian transition-colors">Myntra ↗</a>
+                            </div>
+                            <a href="/perfume-clone/<%= encodeURIComponent(item.slug) %>" class="font-semibold text-lab-burgundy hover:text-lab-burgundyDark transition-colors">
+                                Full Review →
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            <% }); %>
+        </div>
+
+        <!-- Missing Fragrance Request Box -->
+        <div x-show="visibleSlugs.size === 0" x-cloak class="mt-12 bg-lab-alabaster rounded-2xl border border-lab-border p-8 sm:p-12 text-center max-w-xl mx-auto space-y-4">
+            <p class="text-xs font-mono uppercase tracking-wider text-lab-burgundy">Not Yet Indexed</p>
+            <h3 class="font-serif text-2xl sm:text-3xl font-bold text-lab-obsidian">Fragrance Not Found in Vault</h3>
+            <p class="text-sm sm:text-base text-lab-graphite max-w-md mx-auto leading-relaxed">
+                Looking for skincare or makeup instead? <a :href="'/dupes?q=' + encodeURIComponent(search)" class="font-semibold text-lab-burgundy underline underline-offset-4">Search the Dupe Directory →</a><br>
+                Or submit "<strong class="text-lab-obsidian" x-text="search"></strong>" and we’ll benchmark Indian &amp; Middle Eastern clones.
+            </p>
+
+            <template x-if="!requestSuccess">
+                <form @submit.prevent="submitMissingFragrance" class="mt-4 flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
+                    <input x-model="search" type="text" required placeholder="Enter perfume name &amp; house" class="flex-1 px-4 py-3 rounded-xl bg-white border border-lab-borderDark text-sm text-lab-obsidian placeholder-lab-muted focus:border-lab-obsidian focus:outline-none">
+                    <button type="submit" :disabled="requestLoading" class="px-5 py-3 text-sm font-semibold text-white bg-lab-obsidian hover:bg-lab-burgundy rounded-xl transition-colors disabled:opacity-50 whitespace-nowrap">
+                        <span x-show="!requestLoading">Request Clone</span>
+                        <span x-show="requestLoading" x-cloak>Queuing...</span>
+                    </button>
+                </form>
+            </template>
+
+            <template x-if="requestSuccess">
+                <div class="p-4 bg-lab-emeraldBg rounded-xl border border-lab-emeraldText/20 text-sm text-lab-emeraldText font-semibold">
+                    Request queued. Our fragrance desk will evaluate this bottle in our next update batch.
+                </div>
+            </template>
+
+            <template x-if="requestError">
+                <p class="text-sm text-lab-burgundy font-semibold" x-text="requestError"></p>
+            </template>
+        </div>
+
+    </div>
+</section>
+
+<%- include('footer') %>

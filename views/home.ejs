@@ -1,0 +1,381 @@
+<%
+const websiteSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'CherryChic Beauty & Fragrance Lab',
+    url: siteUrl,
+    description: pageDescription,
+    potentialAction: {
+        '@type': 'SearchAction',
+        target: siteUrl + '/dupes?q={search_term_string}',
+        'query-input': 'required name=search_term_string'
+    }
+};
+%>
+<%- include('header') %>
+
+<script type="application/ld+json">
+<%- safeJsonLd(websiteSchema) %>
+</script>
+
+<!-- Editorial Split-Column Hero (Luxury Beauty Publication Aesthetic) -->
+<section class="bg-lab-alabaster border-b border-lab-border py-12 sm:py-16 lg:py-20" x-data="{ heroSearch: '' }">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+
+            <!-- Left Column: Editorial Headline + Tactile Search -->
+            <div class="lg:col-span-7 flex flex-col justify-center space-y-6">
+                <p class="text-xs font-mono tracking-wider uppercase text-lab-burgundy">
+                    India’s Independent Beauty &amp; Fragrance Index
+                </p>
+
+                <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-lab-obsidian leading-[1.08] [text-wrap:balance]">
+                    Stop Overpaying for Luxury.
+                    <span class="italic font-normal text-lab-burgundy block mt-1">Find Verified Indian Dupes.</span>
+                </h1>
+
+                <p class="text-base sm:text-lg text-lab-graphite max-w-xl leading-relaxed">
+                    Compare ₹10,000+ skincare, viral lipsticks, and niche perfumes against verified Indian alternatives—with active overlap, honest trade-offs, and direct Amazon India listings.
+                </p>
+
+                <!-- Tactile Command Search Bar -->
+                <div class="max-w-xl pt-1">
+                    <form action="/dupes" method="GET" class="relative">
+                        <div class="flex items-center bg-white rounded-xl border border-lab-obsidian shadow-xs focus-within:ring-2 focus-within:ring-lab-burgundy/25 overflow-hidden">
+                            <div class="pl-4 pr-2.5 text-lab-muted shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                                    <circle cx="11" cy="11" r="7"></circle>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35"></path>
+                                </svg>
+                            </div>
+                            <input name="q" x-model="heroSearch" type="text" placeholder="Search Pillow Talk, Snail Mucin, Baccarat Rouge 540..." class="w-full h-14 py-3 pr-32 pl-1 bg-transparent text-sm sm:text-base text-lab-obsidian placeholder-lab-muted focus:outline-none">
+                            <button type="submit" class="absolute right-1.5 px-5 py-2.5 bg-lab-obsidian hover:bg-lab-burgundy text-white rounded-lg text-sm font-semibold transition-colors whitespace-nowrap">
+                                Search
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Quiet Unboxed Trending Search Links -->
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3.5 text-xs text-lab-muted">
+                        <span class="font-medium text-lab-graphite">Popular:</span>
+                        <a href="/dupes?q=Pillow%20Talk" class="hover:text-lab-burgundy underline underline-offset-4 decoration-lab-borderDark transition-colors">Pillow Talk</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="/dupes?q=Black%20Honey" class="hover:text-lab-burgundy underline underline-offset-4 decoration-lab-borderDark transition-colors">Black Honey</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="/perfumes?q=Baccarat%20Rouge%20540" class="hover:text-lab-burgundy underline underline-offset-4 decoration-lab-borderDark transition-colors">Baccarat Rouge 540</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="/dupes?q=Snail%20Mucin" class="hover:text-lab-burgundy underline underline-offset-4 decoration-lab-borderDark transition-colors">Snail Mucin</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="/dupes?q=Advanced%20Night%20Repair" class="hover:text-lab-burgundy underline underline-offset-4 decoration-lab-borderDark transition-colors">Estée Lauder ANR</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Curated Editorial Studio Mosaic -->
+            <div class="lg:col-span-5 grid grid-cols-2 gap-3.5 items-stretch">
+                <a href="/guides/best-korean-skincare-dupes-india" class="col-span-2 relative rounded-2xl overflow-hidden bg-lab-silk border border-lab-border aspect-[16/9] group">
+                    <img src="/images/editorial/serums.jpg" alt="Amber and frosted glass skincare dropper serum bottles on travertine stone" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"></div>
+                    <div class="absolute bottom-3.5 left-4 right-4 flex items-end justify-between text-white">
+                        <div>
+                            <p class="text-[11px] text-stone-200">Active-Matched Skincare</p>
+                            <p class="font-serif text-lg font-bold leading-snug">Korean &amp; Luxury Serum Dupes</p>
+                        </div>
+                        <span class="text-xs font-semibold shrink-0">Read →</span>
+                    </div>
+                </a>
+                <a href="/guides/best-charlotte-tilbury-mac-lipstick-dupes-india" class="relative rounded-2xl overflow-hidden bg-lab-silk border border-lab-border aspect-[4/3] group">
+                    <img src="/images/editorial/lipsticks.jpg" alt="Velvet matte lipsticks and shade swatches on travertine stone" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"></div>
+                    <div class="absolute bottom-3 left-3.5 right-3.5 text-white">
+                        <p class="font-serif text-base font-bold leading-tight">Lipsticks Under ₹700</p>
+                    </div>
+                </a>
+                <a href="/guides/best-middle-eastern-perfume-clones-india" class="relative rounded-2xl overflow-hidden bg-lab-silk border border-lab-border aspect-[4/3] group">
+                    <img src="/images/editorial/perfume-oud.jpg" alt="Amber crystal perfume flacons with saffron and cinnamon" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"></div>
+                    <div class="absolute bottom-3 left-3.5 right-3.5 text-white">
+                        <p class="font-serif text-base font-bold leading-tight">UAE Perfume Clones</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Full-Width Hairline KPI Proof Strip Below Hero Split -->
+        <div class="mt-12 pt-8 border-t border-lab-border grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div>
+                <p class="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-lab-obsidian"><%= totalDupesCount %>+</p>
+                <p class="text-xs text-lab-graphite mt-1">Benchmarked Indian Comparisons</p>
+            </div>
+            <div>
+                <p class="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-lab-obsidian"><%= totalPerfumesCount %>+</p>
+                <p class="text-xs text-lab-graphite mt-1">Middle Eastern &amp; Designer Clones</p>
+            </div>
+            <div>
+                <p class="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-lab-emeraldText"><%= typeof directAsinCount !== 'undefined' ? directAsinCount : 34 %> Direct</p>
+                <p class="text-xs text-lab-graphite mt-1">Verified Amazon India ASIN Links</p>
+            </div>
+            <div>
+                <p class="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-lab-obsidian">0% Paid</p>
+                <p class="text-xs text-lab-graphite mt-1">Zero Brand Sponsorships</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Trending Formulations & Dupes Grid (Clean Single-Elevation Editorial Cards) -->
+<section class="py-16 sm:py-20 bg-white border-b border-lab-border" x-data="{ tab: 'all' }">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4 pb-6 border-b border-lab-border">
+            <div>
+                <p class="text-xs font-mono tracking-wider uppercase text-lab-burgundy mb-1">01. Verified Dupe Index</p>
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-lab-obsidian">Trending Skincare &amp; Makeup Dupes</h2>
+                <p class="text-sm sm:text-base text-lab-graphite mt-1">Active overlap, Indian undertone swatches, and verified INR savings.</p>
+            </div>
+            <a href="/dupes" class="text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark transition-colors whitespace-nowrap">
+                View Full Index (<%= totalDupesCount %>) →
+            </a>
+        </div>
+
+        <!-- Clean Segmented Filter Tabs -->
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-lab-silk rounded-xl mb-10">
+            <button type="button" @click="tab = 'all'" :class="tab === 'all' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                All Formulations
+            </button>
+            <button type="button" @click="tab = 'makeup'" :class="tab === 'makeup' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                Lipsticks &amp; Makeup
+            </button>
+            <button type="button" @click="tab = 'serum-active'" :class="tab === 'serum-active' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                Serums &amp; Actives
+            </button>
+            <button type="button" @click="tab = 'sunscreen-moisturizer'" :class="tab === 'sunscreen-moisturizer' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                Sunscreens &amp; Creams
+            </button>
+        </div>
+
+        <!-- Clean Editorial Cards (Zero Nested Boxes, Hairline Dividers, Calm Obsidian CTA) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <% trendingDupes.slice(0, 9).forEach(function(item) {
+                const retailer = getRetailerStrategy(item.dupe_brand);
+                const fullQuery = item.dupe_brand + ' ' + item.dupe_name;
+                const visual = getCategoryVisual(item.orig_cat, item.sub_category, fullQuery);
+            %>
+                <article x-show="tab === 'all' || tab === '<%= item.sub_category %>'" class="bg-lab-alabaster/50 rounded-2xl border border-lab-border overflow-hidden hover:shadow-lab-hover hover:border-lab-borderDark transition-all duration-200 flex flex-col justify-between group">
+                    <div>
+                        <a href="/dupe/<%= encodeURIComponent(item.slug) %>" class="block relative aspect-[16/8] bg-lab-silk overflow-hidden">
+                            <img src="<%= visual.src %>" alt="<%= visual.alt %>" referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"></div>
+                            <div class="absolute bottom-2.5 left-4 right-4 flex items-center justify-between text-xs text-white font-medium">
+                                <span><%= item.match_score %>% Match<% if (item.dupe_asin && retailer.primaryStore === 'amazon') { %> · Direct ASIN<% } %></span>
+                                <span class="font-mono tabular-nums font-semibold"><%= item.savings_inr > 0 ? 'Save ' + formatInr(item.savings_inr) : 'Performance Pick' %></span>
+                            </div>
+                        </a>
+
+                        <div class="p-6 space-y-4">
+                            <!-- Luxury Benchmark Row (Quiet Muted Reference) -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <%- renderSwatchPill(item.orig_swatch, item.orig_name, 'sm') %>
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] text-lab-muted font-medium">Instead of <%= item.orig_brand %></p>
+                                        <p class="text-sm text-lab-graphite line-clamp-1 font-medium"><%= item.orig_name %></p>
+                                    </div>
+                                </div>
+                                <span class="font-mono tabular-nums text-sm text-lab-muted line-through shrink-0 pt-0.5"><%= formatInr(item.orig_mrp) %></span>
+                            </div>
+
+                            <!-- Hairline Divider -->
+                            <div class="border-t border-lab-border"></div>
+
+                            <!-- Indian Alternative Row (Primary Focus) -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <%- renderSwatchPill(item.dupe_swatch, item.dupe_name, 'md') %>
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] font-semibold text-lab-emeraldText">Indian Alternative · <%= item.dupe_brand %></p>
+                                        <h3 class="font-serif text-xl font-bold text-lab-obsidian leading-snug line-clamp-2 mt-0.5">
+                                            <a href="/dupe/<%= encodeURIComponent(item.slug) %>" class="hover:text-lab-burgundy transition-colors"><%= item.dupe_name %></a>
+                                        </h3>
+                                    </div>
+                                </div>
+                                <span class="font-mono tabular-nums text-xl font-bold text-lab-emeraldText shrink-0"><%= formatInr(item.dupe_mrp) %></span>
+                            </div>
+
+                            <p class="text-sm text-lab-graphite line-clamp-2 leading-relaxed"><%= item.comparison_summary %></p>
+                        </div>
+                    </div>
+
+                    <div class="px-6 pb-6 pt-4 border-t border-lab-border/80 space-y-3">
+                        <a href="<%= affiliateBuyUrl(retailer.primaryStore, fullQuery, item.dupe_asin) %>"
+                           target="_blank" rel="nofollow sponsored noopener"
+                           class="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white flex items-center justify-center gap-2 transition-colors">
+                            <span><%= item.dupe_asin && retailer.primaryStore === 'amazon' ? 'View Verified Listing on Amazon' : retailer.primaryLabel %></span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                        <div class="flex items-center justify-between text-xs text-lab-graphite pt-0.5">
+                            <a href="<%= affiliateBuyUrl(retailer.secondaryStore, fullQuery, item.dupe_asin) %>" target="_blank" rel="nofollow sponsored noopener" class="hover:text-lab-obsidian transition-colors">
+                                <%= retailer.secondaryLabel %> ↗
+                            </a>
+                            <a href="/dupe/<%= encodeURIComponent(item.slug) %>" class="font-semibold text-lab-burgundy hover:text-lab-burgundyDark transition-colors">
+                                Full Review &amp; Trade-Offs →
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            <% }); %>
+        </div>
+
+        <p class="mt-8 text-center text-xs text-lab-muted">
+            Prices shown are Indian reference MRPs. As an Amazon Associate we earn from qualifying purchases. <a href="/privacy" class="underline hover:text-lab-obsidian">Disclosure</a>.
+        </p>
+    </div>
+</section>
+
+<!-- Middle Eastern & Designer Perfume Clones (Obsidian Boutique Vault) -->
+<section class="py-16 sm:py-20 bg-lab-obsidian text-white border-b border-stone-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4 pb-6 border-b border-stone-800">
+            <div>
+                <p class="text-xs font-mono tracking-wider uppercase text-amber-300 mb-1">02. Fragrance Clone Vault</p>
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">Middle Eastern &amp; Indian Perfume Clones</h2>
+                <p class="text-sm sm:text-base text-stone-400 mt-1">Benchmarked for note accuracy and wear time in Indian heat and humidity.</p>
+            </div>
+            <a href="/perfumes" class="text-sm font-semibold text-amber-300 hover:text-amber-200 transition-colors whitespace-nowrap">
+                Explore All <%= totalPerfumesCount %> Clones →
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <% perfumeClones.slice(0, 4).forEach(function(clone) {
+                const retailer = getRetailerStrategy(clone.dupe_brand);
+                const longevity = parseLongevityInfo(clone.texture_or_longevity_notes, clone.dupe_name);
+                const visual = getCategoryVisual('perfume', null, `${clone.orig_name} ${clone.dupe_name}`);
+            %>
+                <article class="bg-[#1C1B1A] rounded-2xl border border-stone-800 overflow-hidden hover:border-stone-600 transition-colors flex flex-col justify-between group">
+                    <div>
+                        <a href="/perfume-clone/<%= encodeURIComponent(clone.slug) %>" class="block relative aspect-[16/9] overflow-hidden bg-stone-900">
+                            <img src="<%= visual.src %>" alt="<%= visual.alt %>" referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+                            <div class="absolute bottom-2.5 left-3.5 right-3.5 flex items-center justify-between text-xs text-stone-200">
+                                <span><%= longevity.hoursLabel %></span>
+                                <span class="font-mono tabular-nums text-emerald-300 font-semibold"><%= clone.savings_inr > 0 ? 'Save ' + formatInr(clone.savings_inr) : 'Upgrade' %></span>
+                            </div>
+                        </a>
+
+                        <div class="p-5 space-y-3.5">
+                            <div>
+                                <p class="text-[11px] text-stone-400">Instead of <%= clone.orig_brand %></p>
+                                <p class="text-sm text-stone-300 truncate"><%= clone.orig_name %> · <span class="font-mono tabular-nums line-through text-stone-500"><%= formatInr(clone.orig_mrp) %></span></p>
+                            </div>
+                            <div class="border-t border-stone-800"></div>
+                            <div>
+                                <p class="text-[11px] font-medium text-amber-300"><%= clone.dupe_brand %></p>
+                                <h3 class="font-serif text-lg font-bold text-white leading-snug line-clamp-2 mt-0.5">
+                                    <a href="/perfume-clone/<%= encodeURIComponent(clone.slug) %>" class="hover:text-amber-200 transition-colors"><%= clone.dupe_name %></a>
+                                </h3>
+                                <p class="font-mono tabular-nums text-xl font-bold text-white mt-1.5"><%= formatInr(clone.dupe_mrp) %></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-5 pb-5 pt-3 border-t border-stone-800 space-y-2.5">
+                        <a href="<%= affiliateBuyUrl(retailer.primaryStore, clone.dupe_brand + ' ' + clone.dupe_name, clone.dupe_asin) %>"
+                           target="_blank" rel="nofollow sponsored noopener"
+                           class="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-white hover:bg-stone-200 text-lab-obsidian flex items-center justify-center gap-1.5 transition-colors">
+                            <span><%= retailer.primaryStore === 'amazon' ? 'Check on Amazon' : 'Official Store' %> ↗</span>
+                        </a>
+                        <a href="/perfume-clone/<%= encodeURIComponent(clone.slug) %>" class="block text-center text-xs text-stone-400 hover:text-white transition-colors">
+                            Pyramid &amp; Longevity Review →
+                        </a>
+                    </div>
+                </article>
+            <% }); %>
+        </div>
+    </div>
+</section>
+
+<!-- Editorial Buying Guides + Free Beauty Tools Split -->
+<section class="py-16 sm:py-20 bg-lab-alabaster">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+
+        <!-- Featured Buying Guides -->
+        <% if (typeof featuredGuides !== 'undefined' && featuredGuides.length > 0) { %>
+        <div>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4 pb-6 border-b border-lab-border">
+                <div>
+                    <p class="text-xs font-mono tracking-wider uppercase text-lab-burgundy mb-1">03. Editorial Buying Guides</p>
+                    <h2 class="font-serif text-3xl sm:text-4xl font-bold text-lab-obsidian">Indian Skincare &amp; Fragrance Guides</h2>
+                    <p class="text-sm sm:text-base text-lab-graphite mt-1">Comparison tables, Indian undertone swatch notes, and authenticity checklists.</p>
+                </div>
+                <a href="/guides" class="text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap">
+                    Read All 6 Guides →
+                </a>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
+                <% featuredGuides.forEach(function(g) { %>
+                    <article class="bg-white rounded-2xl border border-lab-border overflow-hidden hover:shadow-lab-hover transition-all flex flex-col justify-between">
+                        <div>
+                            <a href="/guides/<%= encodeURIComponent(g.slug) %>" class="block aspect-[4/3] bg-lab-silk overflow-hidden">
+                                <img src="<%= g.heroImage %>" alt="<%= g.heroAlt %>" referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-300">
+                            </a>
+                            <div class="p-6">
+                                <div class="text-xs text-lab-muted mb-2">
+                                    <span class="font-semibold text-lab-burgundy"><%= g.category %></span>
+                                    <span aria-hidden="true"> · </span>
+                                    <span><%= g.readTime %></span>
+                                </div>
+                                <h3 class="font-serif text-xl font-bold text-lab-obsidian leading-snug">
+                                    <a href="/guides/<%= encodeURIComponent(g.slug) %>" class="hover:text-lab-burgundy transition-colors"><%= g.title %></a>
+                                </h3>
+                                <p class="text-sm text-lab-graphite mt-2.5 line-clamp-2 leading-relaxed"><%= g.summary %></p>
+                            </div>
+                        </div>
+                        <div class="px-6 pb-5 pt-3 border-t border-lab-border/70">
+                            <a href="/guides/<%= encodeURIComponent(g.slug) %>" class="text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark">Read Guide →</a>
+                        </div>
+                    </article>
+                <% }); %>
+            </div>
+        </div>
+        <% } %>
+
+        <!-- Two High-Utility Interactive Beauty Tools (Clean Editorial Grid) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-7">
+            <div class="bg-white rounded-2xl border border-lab-border p-8 flex flex-col justify-between space-y-6">
+                <div class="space-y-3">
+                    <p class="text-xs font-mono uppercase tracking-wider text-lab-emeraldText">Free Safety Tool</p>
+                    <h3 class="font-serif text-2xl sm:text-3xl font-bold text-lab-obsidian">Skincare Routine Clash &amp; Fungal Acne Lab</h3>
+                    <p class="text-sm sm:text-base text-lab-graphite leading-relaxed">
+                        Test Retinol, Vitamin C, AHA, BHA, and Niacinamide combinations for chemical conflicts and Malassezia fungal acne triggers before buying new serums.
+                    </p>
+                </div>
+                <div>
+                    <a href="/routine-checker" class="inline-flex items-center px-5 py-2.5 rounded-xl text-sm font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors">
+                        Launch Routine Checker →
+                    </a>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-lab-border p-8 flex flex-col justify-between space-y-6">
+                <div class="space-y-3">
+                    <p class="text-xs font-mono uppercase tracking-wider text-lab-burgundy">Free Undertone Tool</p>
+                    <h3 class="font-serif text-2xl sm:text-3xl font-bold text-lab-obsidian">Indian Foundation Shade Matrix (MAC NC25–NC45)</h3>
+                    <p class="text-sm sm:text-base text-lab-graphite leading-relaxed">
+                        Convert your MAC Studio Fix shade across Maybelline Fit Me, Kay Beauty, Nykaa, and PAC without ending up with an ashy or grey cast on warm-olive undertones.
+                    </p>
+                </div>
+                <div>
+                    <a href="/shade-finder" class="inline-flex items-center px-5 py-2.5 rounded-xl text-sm font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors">
+                        Open Shade Matrix →
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</section>
+
+<%- include('footer') %>

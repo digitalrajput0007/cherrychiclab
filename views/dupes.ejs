@@ -1,0 +1,321 @@
+<%
+const searchIndex = dupesList.map((d) => ({
+    slug: d.slug,
+    sub: d.sub_category || 'serum-active',
+    mrp: Number(d.dupe_mrp) || 0,
+    hasAsin: Boolean(d.dupe_asin),
+    intent: getIntentTag({
+        origCat: d.orig_cat,
+        subCategory: d.sub_category,
+        text: `${d.orig_name} ${d.dupe_name} ${d.comparison_summary} ${d.dupe_actives || ''}`
+    }),
+    corpus: `${d.orig_brand} ${d.orig_name} ${d.dupe_brand} ${d.dupe_name} ${d.comparison_summary} ${d.orig_actives || ''} ${d.dupe_actives || ''}`.toLowerCase()
+}));
+const quickCompareTop = dupesList.filter((d) => Boolean(d.dupe_asin)).slice(0, 6);
+%>
+<%- include('header') %>
+
+<!-- Editorial Header Banner -->
+<section class="py-12 sm:py-14 bg-lab-alabaster border-b border-lab-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl space-y-3">
+            <p class="text-xs font-mono tracking-wider uppercase text-lab-burgundy">
+                01. Chemical &amp; Swatch Match Index
+            </p>
+            <h1 class="font-serif text-3xl sm:text-5xl font-bold text-lab-obsidian tracking-tight leading-[1.1]">
+                Skincare &amp; Makeup Dupe Directory
+            </h1>
+            <p class="text-base text-lab-graphite leading-relaxed max-w-2xl">
+                Compare <%= dupesList.length %> luxury staples from Charlotte Tilbury, MAC, Clinique, Paula’s Choice, TirTir, and COSRX against verified Indian alternatives on Amazon, Nykaa &amp; Tira.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- SSR Directory + Instant Alpine.js Filtering (100% Crawlable by Googlebot) -->
+<section class="py-10 sm:py-12 bg-white min-h-[800px]" x-data="{
+    filterCategory: <%= JSON.stringify(['all', 'makeup', 'serum-active', 'sunscreen-moisturizer'].includes(selectedCategory) ? selectedCategory : 'all') %>,
+    filterBudget: 'all',
+    filterIntent: 'all',
+    search: <%= JSON.stringify(searchQuery || '') %>,
+    index: <%= JSON.stringify(searchIndex) %>,
+    requestName: '',
+    requestCat: 'makeup',
+    requestLoading: false,
+    requestSuccess: false,
+    requestError: '',
+
+    get visibleSlugs() {
+        const q = this.search.trim().toLowerCase();
+        const set = new Set();
+        for (const item of this.index) {
+            if (this.filterCategory !== 'all' && item.sub !== this.filterCategory) continue;
+            if (this.filterBudget === 'under-500' && item.mrp > 500) continue;
+            if (this.filterBudget === 'under-1000' && item.mrp > 1000) continue;
+            if (this.filterBudget === 'direct-asin' && !item.hasAsin) continue;
+            if (this.filterIntent !== 'all' && item.intent !== this.filterIntent) continue;
+            if (q && !item.corpus.includes(q)) continue;
+            set.add(item.slug);
+        }
+        return set;
+    },
+
+    isVisible(slug) {
+        return this.visibleSlugs.has(slug);
+    },
+
+    async submitMissingProduct() {
+        if (!this.search.trim() && !this.requestName.trim()) return;
+        const nameToSubmit = this.requestName.trim() || this.search.trim();
+        this.requestLoading = true;
+        this.requestError = '';
+        try {
+            const res = await fetch('/api/request-dupe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_name: nameToSubmit, category: this.requestCat })
+            });
+            const data = await res.json();
+            if (data.success) {
+                this.requestSuccess = true;
+            } else {
+                this.requestError = data.message || 'Error submitting request.';
+            }
+        } catch (e) {
+            this.requestError = 'Network error. Please try again.';
+        } finally {
+            this.requestLoading = false;
+        }
+    }
+}">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Controls: Tactile Search + Segmented Category Tabs + Budget/Intent Filters -->
+        <div class="bg-lab-alabaster/70 p-5 sm:p-6 rounded-2xl border border-lab-border space-y-5 mb-10">
+            <div class="relative w-full">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-lab-muted">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"></path>
+                    </svg>
+                </div>
+                <input x-model="search" type="text" placeholder="Search luxury lipstick, serum, or sunscreen... e.g., Pillow Talk, Black Honey, Snail Mucin, BHA" class="w-full pl-12 pr-12 py-3.5 rounded-xl border border-lab-borderDark bg-white text-sm sm:text-base text-lab-obsidian placeholder-lab-muted focus:outline-none focus:border-lab-obsidian transition-colors">
+                <button x-show="search.length > 0" x-cloak @click="search = ''" type="button" aria-label="Clear search" class="absolute inset-y-0 right-0 pr-4 flex items-center text-lab-muted hover:text-lab-obsidian p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-lab-silk rounded-xl">
+                    <button type="button" @click="filterCategory = 'all'" :class="filterCategory === 'all' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        All Dupes (<%= dupesList.length %>)
+                    </button>
+                    <button type="button" @click="filterCategory = 'makeup'" :class="filterCategory === 'makeup' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Lipsticks &amp; Makeup
+                    </button>
+                    <button type="button" @click="filterCategory = 'serum-active'" :class="filterCategory === 'serum-active' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Serums &amp; Actives
+                    </button>
+                    <button type="button" @click="filterCategory = 'sunscreen-moisturizer'" :class="filterCategory === 'sunscreen-moisturizer' ? 'bg-white text-lab-obsidian shadow-xs font-semibold' : 'text-lab-graphite hover:text-lab-obsidian'" class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        Sunscreens &amp; Creams
+                    </button>
+                </div>
+
+                <div class="text-sm text-lab-graphite">
+                    Showing <span class="text-lab-obsidian font-bold font-mono tabular-nums" x-text="visibleSlugs.size"><%= dupesList.length %></span> matches
+                </div>
+            </div>
+
+            <!-- Budget & Skin-Need Quick Filter Bar -->
+            <div class="pt-4 border-t border-lab-border flex flex-wrap items-center gap-2">
+                <span class="text-xs font-mono uppercase tracking-wider text-lab-muted mr-1">Refine:</span>
+                <button type="button" @click="filterBudget = filterBudget === 'under-500' ? 'all' : 'under-500'" :class="filterBudget === 'under-500' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                    Under ₹500
+                </button>
+                <button type="button" @click="filterBudget = filterBudget === 'under-1000' ? 'all' : 'under-1000'" :class="filterBudget === 'under-1000' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                    Under ₹1,000
+                </button>
+                <button type="button" @click="filterIntent = filterIntent === 'oily-acne' ? 'all' : 'oily-acne'" :class="filterIntent === 'oily-acne' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                    Oily &amp; Acne-Prone
+                </button>
+                <button type="button" @click="filterIntent = filterIntent === 'dry-barrier' ? 'all' : 'dry-barrier'" :class="filterIntent === 'dry-barrier' ? 'bg-lab-obsidian text-white border-lab-obsidian font-semibold' : 'bg-white text-lab-graphite border-lab-border hover:border-lab-borderDark hover:text-lab-obsidian'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                    Dry &amp; Barrier Repair
+                </button>
+                <button type="button" @click="filterBudget = filterBudget === 'direct-asin' ? 'all' : 'direct-asin'" :class="filterBudget === 'direct-asin' ? 'bg-lab-emeraldText text-white border-lab-emeraldText font-semibold' : 'bg-lab-emeraldBg/70 text-lab-emeraldText border-lab-emeraldText/20 hover:bg-lab-emeraldBg'" class="px-3.5 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap">
+                    Direct Verified Amazon ASIN
+                </button>
+                <button type="button" x-show="filterCategory !== 'all' || filterBudget !== 'all' || filterIntent !== 'all' || search.length > 0" x-cloak @click="filterCategory = 'all'; filterBudget = 'all'; filterIntent = 'all'; search = '';" class="px-2.5 py-1.5 text-xs font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap">
+                    Reset all
+                </button>
+            </div>
+        </div>
+
+        <!-- Scannable Quick-Compare Table (Top Verified Direct-ASIN Picks) -->
+        <% if (quickCompareTop.length > 0) { %>
+        <div x-show="search.length === 0 && filterCategory === 'all' && filterBudget === 'all' && filterIntent === 'all'" class="mb-10 bg-white rounded-2xl border border-lab-border p-6 overflow-x-auto">
+            <div class="flex flex-wrap items-end justify-between gap-3 pb-4 mb-2 border-b border-lab-border">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-wider text-lab-burgundy">Quick Comparison</p>
+                    <h2 class="font-serif text-2xl font-bold text-lab-obsidian mt-0.5">Most Popular Verified Direct-ASIN Dupes</h2>
+                </div>
+                <a href="/guides/best-korean-skincare-dupes-india" class="text-xs font-semibold text-lab-burgundy hover:text-lab-burgundyDark whitespace-nowrap">
+                    Read Skincare Guide →
+                </a>
+            </div>
+            <table class="w-full text-left border-collapse min-w-[640px] text-sm">
+                <thead>
+                    <tr class="border-b border-lab-border text-[11px] font-mono uppercase tracking-wider text-lab-muted">
+                        <th class="py-3 pr-4 font-medium">Luxury Original</th>
+                        <th class="py-3 px-3 font-medium">Verified Indian Dupe</th>
+                        <th class="py-3 px-3 text-right font-medium">Dupe Price</th>
+                        <th class="py-3 px-3 text-right font-medium">You Save</th>
+                        <th class="py-3 pl-3 text-right font-medium">Listing</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-lab-border/70">
+                    <% quickCompareTop.forEach(function(row) {
+                        const r = getRetailerStrategy(row.dupe_brand);
+                    %>
+                        <tr class="hover:bg-lab-alabaster/70 transition-colors">
+                            <td class="py-3.5 pr-4">
+                                <span class="font-semibold text-lab-obsidian"><%= row.orig_brand %></span>
+                                <span class="text-lab-graphite text-xs block truncate max-w-[220px]"><%= row.orig_name %></span>
+                            </td>
+                            <td class="py-3.5 px-3">
+                                <a href="/dupe/<%= encodeURIComponent(row.slug) %>" class="font-semibold text-lab-obsidian hover:text-lab-burgundy block truncate max-w-[260px] transition-colors"><%= row.dupe_brand %> <%= row.dupe_name %></a>
+                                <span class="text-xs text-lab-muted"><%= row.match_score %>% match</span>
+                            </td>
+                            <td class="py-3.5 px-3 text-right font-mono tabular-nums font-bold text-lab-emeraldText whitespace-nowrap"><%= formatInr(row.dupe_mrp) %></td>
+                            <td class="py-3.5 px-3 text-right font-mono tabular-nums text-lab-graphite whitespace-nowrap"><%= formatInr(row.savings_inr) %></td>
+                            <td class="py-3.5 pl-3 text-right whitespace-nowrap">
+                                <a href="<%= affiliateBuyUrl(r.primaryStore, row.dupe_brand + ' ' + row.dupe_name, row.dupe_asin) %>" target="_blank" rel="nofollow sponsored noopener" class="inline-flex px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white transition-colors">
+                                    Amazon ↗
+                                </a>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+        <% } %>
+
+        <!-- Affiliate Transparency Micro-Notice -->
+        <div class="text-xs text-lab-muted mb-6 flex flex-wrap items-center justify-between gap-2">
+            <span>Open <strong class="text-lab-graphite font-semibold">Full Review</strong> on any card for active overlap, honest trade-offs, and Amazon seller authenticity checks.</span>
+            <span>As an Amazon Associate we earn from qualifying purchases.</span>
+        </div>
+
+        <!-- SSR Single-Elevation Editorial Dupe Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <% dupesList.forEach(function(item) {
+                const retailer = getRetailerStrategy(item.dupe_brand);
+                const fullQuery = item.dupe_brand + ' ' + item.dupe_name;
+                const visual = getCategoryVisual(item.orig_cat, item.sub_category, fullQuery);
+            %>
+                <article x-show="isVisible('<%= item.slug %>')" class="bg-lab-alabaster/50 rounded-2xl border border-lab-border overflow-hidden hover:shadow-lab-hover hover:border-lab-borderDark transition-all duration-200 flex flex-col justify-between group">
+                    <div>
+                        <!-- Editorial Category Visual Banner -->
+                        <a href="/dupe/<%= encodeURIComponent(item.slug) %>" class="block relative aspect-[16/8] bg-lab-silk overflow-hidden">
+                            <img src="<%= visual.src %>" alt="<%= visual.alt %>" referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"></div>
+                            <div class="absolute bottom-2.5 left-4 right-4 flex items-center justify-between text-xs text-white font-medium">
+                                <span><%= item.match_score %>% Match<% if (item.dupe_asin && retailer.primaryStore === 'amazon') { %> · Direct ASIN<% } %></span>
+                                <span class="font-mono tabular-nums font-semibold"><%= item.savings_inr > 0 ? 'Save ' + formatInr(item.savings_inr) : 'Performance Pick' %></span>
+                            </div>
+                        </a>
+
+                        <div class="p-6 space-y-4">
+                            <!-- 1. Luxury Benchmark Row -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <%- renderSwatchPill(item.orig_swatch, item.orig_name, 'sm') %>
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] text-lab-muted font-medium">Instead of <%= item.orig_brand %><% if (item.orig_size) { %> · <%= item.orig_size %><% } %></p>
+                                        <p class="text-sm text-lab-graphite line-clamp-1 font-medium"><%= item.orig_name %></p>
+                                    </div>
+                                </div>
+                                <span class="font-mono tabular-nums text-sm text-lab-muted line-through shrink-0 pt-0.5"><%= formatInr(item.orig_mrp) %></span>
+                            </div>
+
+                            <!-- Hairline Divider -->
+                            <div class="border-t border-lab-border"></div>
+
+                            <!-- 2. Indian Alternative Row -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <%- renderSwatchPill(item.dupe_swatch, item.dupe_name, 'md') %>
+                                    <div class="min-w-0">
+                                        <p class="text-[11px] font-semibold text-lab-emeraldText">Indian Alternative · <%= item.dupe_brand %><% if (item.dupe_size) { %> · <%= item.dupe_size %><% } %></p>
+                                        <h3 class="font-serif text-xl font-bold text-lab-obsidian leading-snug line-clamp-2 mt-0.5">
+                                            <a href="/dupe/<%= encodeURIComponent(item.slug) %>" class="hover:text-lab-burgundy transition-colors"><%= item.dupe_name %></a>
+                                        </h3>
+                                    </div>
+                                </div>
+                                <span class="font-mono tabular-nums text-xl font-bold text-lab-emeraldText shrink-0"><%= formatInr(item.dupe_mrp) %></span>
+                            </div>
+
+                            <p class="text-sm text-lab-graphite line-clamp-2 leading-relaxed"><%= item.comparison_summary %></p>
+                        </div>
+                    </div>
+
+                    <!-- Direct Merchant Actions -->
+                    <div class="px-6 pb-6 pt-4 border-t border-lab-border/80 space-y-3">
+                        <a href="<%= affiliateBuyUrl(retailer.primaryStore, fullQuery, item.dupe_asin) %>"
+                           target="_blank" rel="nofollow sponsored noopener"
+                           class="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-lab-obsidian hover:bg-lab-burgundy text-white flex items-center justify-center gap-2 transition-colors">
+                            <span><%= item.dupe_asin && retailer.primaryStore === 'amazon' ? 'View Verified Listing on Amazon' : retailer.primaryLabel %></span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+
+                        <div class="flex items-center justify-between text-xs text-lab-graphite pt-0.5">
+                            <a href="<%= affiliateBuyUrl(retailer.secondaryStore, fullQuery, item.dupe_asin) %>"
+                               target="_blank" rel="nofollow sponsored noopener"
+                               class="hover:text-lab-obsidian transition-colors">
+                                <%= retailer.secondaryLabel %> ↗
+                            </a>
+                            <a href="/dupe/<%= encodeURIComponent(item.slug) %>"
+                               class="font-semibold text-lab-burgundy hover:text-lab-burgundyDark transition-colors">
+                                Full Review &amp; Trade-Offs →
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            <% }); %>
+        </div>
+
+        <!-- Zero Results State: Cross-Link to Fragrance Vault + Request Queue -->
+        <div x-show="visibleSlugs.size === 0" x-cloak class="mt-12 bg-lab-alabaster rounded-2xl border border-lab-border p-8 sm:p-12 text-center max-w-xl mx-auto space-y-4">
+            <p class="text-xs font-mono uppercase tracking-wider text-lab-burgundy">Not Yet Indexed</p>
+            <h3 class="font-serif text-2xl sm:text-3xl font-bold text-lab-obsidian">Formulation Not Found in Directory</h3>
+            <p class="text-sm sm:text-base text-lab-graphite max-w-md mx-auto leading-relaxed">
+                Looking for a perfume clone instead? <a :href="'/perfumes?q=' + encodeURIComponent(search)" class="font-semibold text-lab-burgundy underline underline-offset-4">Search the Fragrance Vault →</a><br>
+                Otherwise, submit "<strong class="text-lab-obsidian" x-text="search"></strong>" and our research desk will benchmark Indian alternatives.
+            </p>
+
+            <template x-if="!requestSuccess">
+                <form @submit.prevent="submitMissingProduct" class="mt-4 flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
+                    <input x-model="search" type="text" required placeholder="Enter product name &amp; brand" class="flex-1 px-4 py-3 rounded-xl bg-white border border-lab-borderDark text-sm text-lab-obsidian placeholder-lab-muted focus:border-lab-obsidian focus:outline-none">
+                    <button type="submit" :disabled="requestLoading" class="px-5 py-3 text-sm font-semibold text-white bg-lab-obsidian hover:bg-lab-burgundy rounded-xl transition-colors disabled:opacity-50 whitespace-nowrap">
+                        <span x-show="!requestLoading">Request Dupe</span>
+                        <span x-show="requestLoading" x-cloak>Queuing...</span>
+                    </button>
+                </form>
+            </template>
+
+            <template x-if="requestSuccess">
+                <div class="p-4 bg-lab-emeraldBg rounded-xl border border-lab-emeraldText/20 text-sm text-lab-emeraldText font-semibold">
+                    Request queued. Our research desk will evaluate this product in our next update batch.
+                </div>
+            </template>
+
+            <template x-if="requestError">
+                <p class="text-sm text-lab-burgundy font-semibold" x-text="requestError"></p>
+            </template>
+        </div>
+
+    </div>
+</section>
+
+<%- include('footer') %>

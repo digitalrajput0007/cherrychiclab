@@ -1,0 +1,138 @@
+<%
+const collectionSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'CherryChic Indian Beauty & Fragrance Buying Guides',
+    description: pageDescription,
+    url: siteUrl + '/guides',
+    hasPart: guides.map((g) => ({
+        '@type': 'Article',
+        headline: g.title,
+        url: siteUrl + '/guides/' + g.slug,
+        image: siteUrl + g.heroImage,
+        dateModified: g.updatedDate
+    }))
+};
+%>
+<%- include('header') %>
+
+<script type="application/ld+json">
+<%- safeJsonLd(collectionSchema) %>
+</script>
+
+<!-- Editorial Guides Hero -->
+<section class="py-12 sm:py-16 bg-gradient-to-b from-rose-50/70 via-[#FAF8F5] to-[#FAF8F5] border-b border-lab-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl">
+            <p class="text-xs font-mono text-lab-burgundy tracking-wider uppercase mb-2">
+                CherryChic Editorial Journal · India 2026
+            </p>
+            <h1 class="font-serif text-3xl sm:text-5xl font-bold text-lab-obsidian tracking-tight leading-tight">
+                Beauty, Skincare &amp; Fragrance Buying Guides for India
+            </h1>
+            <p class="text-base text-lab-graphite mt-4 leading-relaxed max-w-2xl">
+                Unsponsored, ingredient-backed buying guides tailored to Indian skin tones, humid weather, and verified Amazon India, Nykaa &amp; Zara retail stock.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- Filterable Editorial Articles Grid -->
+<section class="py-12 bg-lab-alabaster" x-data="{ activeCategory: 'All' }">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Category Filter Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-10 pb-6 border-b border-lab-border">
+            <div class="flex flex-wrap items-center gap-2">
+                <% ['All', 'Makeup', 'Skincare', 'Sunscreen', 'Fragrance', 'Buyer Trust'].forEach(function(cat) { %>
+                    <button type="button"
+                        @click="activeCategory = '<%= cat %>'"
+                        :class="activeCategory === '<%= cat %>' ? 'bg-lab-obsidian text-white font-semibold' : 'bg-white text-lab-graphite hover:text-lab-obsidian border border-lab-border'"
+                        class="px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                        <%= cat %>
+                    </button>
+                <% }); %>
+            </div>
+            <p class="text-xs text-lab-muted font-sans">
+                <%= guides.length %> in-depth Indian market guides · Updated April 2026
+            </p>
+        </div>
+
+        <!-- Featured Lead Article (2-column stretched editorial split) -->
+        <% const lead = guides[0]; %>
+        <article x-show="activeCategory === 'All' || activeCategory === '<%= lead.category %>'" class="mb-12 bg-white rounded-3xl border border-lab-border overflow-hidden shadow-lab hover:shadow-lab-hover transition-shadow">
+            <div class="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+                <a href="/guides/<%= encodeURIComponent(lead.slug) %>" class="lg:col-span-6 block bg-lab-silk overflow-hidden aspect-[4/3] lg:aspect-auto">
+                    <img src="<%= lead.heroImage %>" alt="<%= lead.heroAlt %>" referrerpolicy="no-referrer" class="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300">
+                </a>
+                <div class="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-xs text-lab-muted font-sans mb-3">
+                            <span class="font-semibold text-lab-burgundy"><%= lead.category %></span>
+                            <span aria-hidden="true">·</span>
+                            <span><%= lead.readTime %></span>
+                            <span aria-hidden="true">·</span>
+                            <span>Updated <%= lead.updatedDate %></span>
+                        </div>
+                        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-lab-obsidian leading-snug">
+                            <a href="/guides/<%= encodeURIComponent(lead.slug) %>" class="hover:text-lab-burgundy transition-colors">
+                                <%= lead.title %>
+                            </a>
+                        </h2>
+                        <p class="text-sm sm:text-base text-lab-graphite mt-4 leading-relaxed">
+                            <%= lead.summary %>
+                        </p>
+                        <p class="text-sm text-lab-obsidian mt-4 pt-4 border-t border-lab-border leading-relaxed">
+                            <strong class="font-semibold">Lab Verdict:</strong> <%= lead.keyTakeaway %>
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-4 flex items-center justify-between">
+                        <span class="text-xs text-lab-muted"><%= lead.dupeSlugs.length %> verified dupes compared</span>
+                        <a href="/guides/<%= encodeURIComponent(lead.slug) %>" class="inline-flex items-center gap-1.5 text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark transition-colors">
+                            <span>Read Full Guide</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <!-- Remaining Editorial Guides Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <% guides.slice(1).forEach(function(guide) { %>
+                <article x-show="activeCategory === 'All' || activeCategory === '<%= guide.category %>'" class="bg-white rounded-3xl border border-lab-border overflow-hidden shadow-lab hover:shadow-lab-hover transition-all flex flex-col justify-between">
+                    <div>
+                        <a href="/guides/<%= encodeURIComponent(guide.slug) %>" class="block aspect-[4/3] bg-lab-silk overflow-hidden">
+                            <img src="<%= guide.heroImage %>" alt="<%= guide.heroAlt %>" referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-300">
+                        </a>
+                        <div class="p-6">
+                            <div class="flex items-center gap-2 text-xs text-lab-muted mb-2.5">
+                                <span class="font-semibold text-lab-burgundy"><%= guide.category %></span>
+                                <span aria-hidden="true">·</span>
+                                <span><%= guide.readTime %></span>
+                                <span aria-hidden="true">·</span>
+                                <span><%= guide.dupeSlugs.length %> picks</span>
+                            </div>
+                            <h2 class="font-serif text-xl font-bold text-lab-obsidian leading-snug">
+                                <a href="/guides/<%= encodeURIComponent(guide.slug) %>" class="hover:text-lab-burgundy transition-colors">
+                                    <%= guide.title %>
+                                </a>
+                            </h2>
+                            <p class="text-sm text-lab-graphite mt-3 leading-relaxed line-clamp-3">
+                                <%= guide.summary %>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="px-6 pb-6 pt-3 border-t border-lab-border/70 flex items-center justify-between">
+                        <span class="text-xs text-lab-muted"><%= guide.author %></span>
+                        <a href="/guides/<%= encodeURIComponent(guide.slug) %>" class="inline-flex items-center gap-1 text-sm font-semibold text-lab-burgundy hover:text-lab-burgundyDark transition-colors whitespace-nowrap">
+                            <span>Read Guide</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                </article>
+            <% }); %>
+        </div>
+    </div>
+</section>
+
+<%- include('footer') %>

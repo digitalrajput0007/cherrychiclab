@@ -1,0 +1,6 @@
+{
+  "name": "CherryChic Beauty & Fragrance Lab",
+  "description": "Indian skincare and makeup dupe directory, Middle Eastern perfume clone finder, skincare active clash and fungal acne checker, and cross-brand foundation shade matcher.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

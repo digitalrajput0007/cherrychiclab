@@ -1,15 +1,8 @@
-# SQLite runtime WAL & lock files
-*.sqlite-shm
-*.sqlite-wal
-*.db-shm
-*.db-wal
-
-# Temporary & Log files
-*.log
-/tmp/
-
-# OS Metadata
+node_modules/
+build/
+dist/
+coverage/
 .DS_Store
-Thumbs.db
-desktop.ini
-
+*.log
+.env*
+!.env.example
